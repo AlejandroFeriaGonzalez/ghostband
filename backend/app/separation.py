@@ -112,7 +112,9 @@ class Separator:
             elapsed = time.perf_counter() - started
             if progress:
                 progress(1.0)
-            return SeparationResult(stems=stems, sample_rate=sr, model=self.model_name, device=self.device, seconds=elapsed)
+            return SeparationResult(
+                stems=stems, sample_rate=sr, model=self.model_name, device=self.device, seconds=elapsed
+            )
 
     def separate_file(self, path: Path) -> SeparationResult:
         audio, sr = read_audio(path)

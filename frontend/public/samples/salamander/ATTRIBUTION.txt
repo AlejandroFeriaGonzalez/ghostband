@@ -1,0 +1,20 @@
+Salamander Grand Piano V3 (subset)
+==================================
+
+Author:   Alexander Holm
+Licence:  Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+          https://creativecommons.org/licenses/by/3.0/
+
+Licence verified at the primary sources:
+  - https://archive.org/details/SalamanderGrandPianoV3
+    ("Licence: CC-by http://creativecommons.org/licenses/by/3.0/  Author: Alexander Holm")
+  - https://github.com/sfzinstruments/SalamanderGrandPiano
+    ("This work is licensed under a Creative Commons Attribution 3.0 Unported License.")
+
+Files in this folder were downloaded from the MP3 conversion published by the Tone.js
+project at https://tonejs.github.io/audio/salamander/ (repository: https://github.com/Tonejs/audio).
+They are unmodified. Only a subset is included: one sample every minor third from A1 to C7
+(22 files: A1, C2, Ds2, Fs2, A2, C3, Ds3, Fs3, A3, C4, Ds4, Fs4, A4, C5, Ds5, Fs5, A5, C6,
+Ds6, Fs6, A6, C7; total 1,470,385 bytes). Notes in between are pitch-shifted by Tone.Sampler.
+
+GhostBand uses these samples as the player's piano voice.

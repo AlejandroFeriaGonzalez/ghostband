@@ -98,7 +98,14 @@ class Stage(StrEnum):
     failed = "failed"
 
 
-STAGE_ORDER = [Stage.queued, Stage.separating, Stage.analysing_rhythm, Stage.detecting_chords, Stage.preparing, Stage.ready]
+STAGE_ORDER = [
+    Stage.queued,
+    Stage.separating,
+    Stage.analysing_rhythm,
+    Stage.detecting_chords,
+    Stage.preparing,
+    Stage.ready,
+]
 
 
 class SongStatus(BaseModel):
@@ -108,6 +115,10 @@ class SongStatus(BaseModel):
     stagesDone: list[Stage]
     error: str | None = None
     retryable: bool = False
+    # Stage that was running when the job failed (None unless stage == failed).
+    failedStage: Stage | None = None
+    # Separation model id used for this song, e.g. "htdemucs".
+    model: str | None = None
     durationSec: float | None = None
     # Measured wall-clock seconds per finished stage (shown honestly, never estimated).
     timings: dict[str, float] = Field(default_factory=dict)

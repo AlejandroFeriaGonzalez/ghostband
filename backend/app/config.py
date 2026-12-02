@@ -23,7 +23,9 @@ def _env_float(name: str, default: float) -> float:
 class Settings:
     data_dir: Path = field(default_factory=lambda: Path(os.environ.get("GHOSTBAND_DATA_DIR", BACKEND_DIR / "data")))
     max_upload_mb: int = field(default_factory=lambda: _env_int("GHOSTBAND_MAX_UPLOAD_MB", 60))
-    # Default set from measured separation timings (docs/DECISIONS.md, "Upload duration limit").
+    # Default kept at 420 s from measured separation speed (docs/measurements/pipeline.md): htdemucs ran at
+    # ~30x realtime on the dev GPU (420 s -> ~14 s) and ~1.9x realtime on the dev CPU (420 s -> ~3.7 min).
+    # Small CPU container hosts should lower it with GHOSTBAND_MAX_DURATION_SEC.
     max_duration_sec: float = field(default_factory=lambda: _env_float("GHOSTBAND_MAX_DURATION_SEC", 420.0))
     model_name: str = field(default_factory=lambda: os.environ.get("GHOSTBAND_MODEL", "htdemucs"))
     device: str = field(default_factory=lambda: os.environ.get("GHOSTBAND_DEVICE", "auto"))

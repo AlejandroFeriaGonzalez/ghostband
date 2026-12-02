@@ -23,7 +23,13 @@ export type MidiStatus =
   | { kind: 'idle' }
   | { kind: 'requesting' }
   | { kind: 'denied'; message: string }
-  | { kind: 'ready'; devices: MidiDevice[]; connectedId: string | null };
+  | {
+      kind: 'ready';
+      devices: MidiDevice[];
+      connectedId: string | null;
+      /** 'all' after connect(null), 'one' after connect(id), 'none' before connect or after disconnect(). */
+      listening?: 'none' | 'all' | 'one';
+    };
 
 export interface MidiService {
   /** Requests Web MIDI access. Never throws; the result is reflected in getStatus(). */

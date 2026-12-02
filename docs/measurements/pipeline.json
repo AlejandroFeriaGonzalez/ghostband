@@ -1,0 +1,386 @@
+{
+  "measuredAt": "2026-12-02T23:43:11+00:00",
+  "analysisVersion": "ghostband-analysis-1",
+  "model": "htdemucs",
+  "input": {
+    "file": "demo/out/mix.wav",
+    "sampleRate": 44100,
+    "seconds": 79.643,
+    "frames": 3512250
+  },
+  "machine": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.14",
+    "torch": "2.5.1+cu124",
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+  },
+  "maxDurationSec": 420.0,
+  "separationTimings": {
+    "modelLoadSeconds": 0.73,
+    "modelLoadNote": "weights already cached on disk (no download)",
+    "excerpt30sFirstCall": {
+      "device": "cuda",
+      "audioSeconds": 30.0,
+      "wallSeconds": 3.19,
+      "realtimeFactor": 9.4,
+      "peakGpuMemoryAllocatedMb": 549.0,
+      "peakGpuMemoryReservedMb": 746.0
+    },
+    "fullMix": {
+      "device": "cuda",
+      "audioSeconds": 79.643,
+      "wallSeconds": 2.64,
+      "realtimeFactor": 30.14,
+      "peakGpuMemoryAllocatedMb": 550.6,
+      "peakGpuMemoryReservedMb": 790.0
+    },
+    "excerpt30sWarm": {
+      "device": "cuda",
+      "audioSeconds": 30.0,
+      "wallSeconds": 1.26,
+      "realtimeFactor": 23.86,
+      "peakGpuMemoryAllocatedMb": 550.6,
+      "peakGpuMemoryReservedMb": 790.0
+    },
+    "excerpt30sCpu": {
+      "device": "cpu",
+      "audioSeconds": 30.0,
+      "wallSeconds": 15.47,
+      "realtimeFactor": 1.94,
+      "threads": 6
+    }
+  },
+  "alignment": {
+    "inputFrames": 3512250,
+    "stemFrames": {
+      "drums": 3512250,
+      "bass": 3512250,
+      "other": 3512250,
+      "vocals": 3512250
+    },
+    "allSameLengthAsInput": true,
+    "lagSumOfStemsVsMixSamples": 0,
+    "sdrSumOfStemsVsMixDb": 34.03,
+    "lagVsBestTrueSourceSamples": {
+      "drums": 0,
+      "bass": 0,
+      "other": 0,
+      "vocals": 0
+    }
+  },
+  "correlation": {
+    "method": "Pearson correlation of mono waveforms, full length",
+    "matrix": {
+      "drums": {
+        "drums": 0.9919,
+        "bass": 0.0103,
+        "keys": 0.0025,
+        "lead": 0.0058,
+        "keys+lead": 0.0056
+      },
+      "bass": {
+        "drums": -0.0042,
+        "bass": 0.9719,
+        "keys": 0.0224,
+        "lead": 0.0138,
+        "keys+lead": 0.0259
+      },
+      "other": {
+        "drums": 0.0042,
+        "bass": 0.0724,
+        "keys": 0.7618,
+        "lead": 0.612,
+        "keys+lead": 0.9685
+      },
+      "vocals": {
+        "drums": 0.017,
+        "bass": 0.0331,
+        "keys": -0.0826,
+        "lead": -0.0054,
+        "keys+lead": -0.0673
+      }
+    },
+    "bestTrueSource": {
+      "drums": "drums",
+      "bass": "bass",
+      "other": "keys",
+      "vocals": "bass"
+    },
+    "sdrDb": {
+      "drums_vs_drums": 17.91,
+      "bass_vs_bass": 12.52,
+      "other_vs_keys+lead": 12.02
+    },
+    "vocalsStemRmsDbfs": -72.0
+  },
+  "chords": {
+    "scoring": "time-weighted on a 10 ms grid; label must match root and major/minor quality; time where the ground truth is \"N\" is excluded from the main score and reported separately as noChordRecall",
+    "separatedStems": {
+      "scoredSeconds": 77.14,
+      "allErrorsAreNeighbouringChords": true,
+      "majMinAccuracy": 0.9882,
+      "rootAccuracy": 0.9882,
+      "noChordSeconds": 2.51,
+      "noChordRecall": 0.3984,
+      "segmentsTruth": 29,
+      "segmentsEstimated": 29,
+      "topConfusionsSec": {
+        "Am->E": 0.22,
+        "F->Am": 0.21,
+        "Dm->F": 0.14,
+        "E->Dm": 0.12,
+        "G->F": 0.09,
+        "C->G": 0.04
+      }
+    },
+    "trueHarmonicStems": {
+      "scoredSeconds": 77.14,
+      "allErrorsAreNeighbouringChords": true,
+      "majMinAccuracy": 0.9882,
+      "rootAccuracy": 0.9882,
+      "noChordSeconds": 2.51,
+      "noChordRecall": 0.3984,
+      "segmentsTruth": 29,
+      "segmentsEstimated": 29,
+      "topConfusionsSec": {
+        "Am->E": 0.22,
+        "F->Am": 0.21,
+        "Dm->F": 0.14,
+        "E->Dm": 0.12,
+        "G->F": 0.09,
+        "C->G": 0.04
+      }
+    },
+    "trueHarmonicStemsTrueBeats": {
+      "scoredSeconds": 77.14,
+      "allErrorsAreNeighbouringChords": true,
+      "majMinAccuracy": 1.0,
+      "rootAccuracy": 1.0,
+      "noChordSeconds": 2.51,
+      "noChordRecall": 0.4303,
+      "segmentsTruth": 29,
+      "segmentsEstimated": 29,
+      "topConfusionsSec": {}
+    },
+    "estimatedTimelineSeparated": [
+      {
+        "start": 0.0,
+        "end": 2.891,
+        "label": "Am",
+        "confidence": 0.757
+      },
+      {
+        "start": 2.891,
+        "end": 5.747,
+        "label": "F",
+        "confidence": 0.889
+      },
+      {
+        "start": 5.747,
+        "end": 8.603,
+        "label": "Dm",
+        "confidence": 0.873
+      },
+      {
+        "start": 8.603,
+        "end": 11.459,
+        "label": "E",
+        "confidence": 0.776
+      },
+      {
+        "start": 11.459,
+        "end": 14.315,
+        "label": "Am",
+        "confidence": 0.808
+      },
+      {
+        "start": 14.315,
+        "end": 17.171,
+        "label": "F",
+        "confidence": 0.907
+      },
+      {
+        "start": 17.171,
+        "end": 18.599,
+        "label": "Dm",
+        "confidence": 0.698
+      },
+      {
+        "start": 18.599,
+        "end": 20.039,
+        "label": "E",
+        "confidence": 0.733
+      },
+      {
+        "start": 20.039,
+        "end": 22.895,
+        "label": "Am",
+        "confidence": 0.631
+      },
+      {
+        "start": 22.895,
+        "end": 25.751,
+        "label": "F",
+        "confidence": 0.86
+      },
+      {
+        "start": 25.751,
+        "end": 28.607,
+        "label": "G",
+        "confidence": 0.887
+      },
+      {
+        "start": 28.607,
+        "end": 31.463,
+        "label": "C",
+        "confidence": 0.885
+      },
+      {
+        "start": 31.463,
+        "end": 34.319,
+        "label": "Am",
+        "confidence": 0.889
+      },
+      {
+        "start": 34.319,
+        "end": 37.187,
+        "label": "F",
+        "confidence": 0.887
+      },
+      {
+        "start": 37.187,
+        "end": 40.031,
+        "label": "G",
+        "confidence": 0.901
+      },
+      {
+        "start": 40.031,
+        "end": 45.755,
+        "label": "E",
+        "confidence": 0.91
+      },
+      {
+        "start": 45.755,
+        "end": 48.599,
+        "label": "Am",
+        "confidence": 0.851
+      },
+      {
+        "start": 48.599,
+        "end": 51.467,
+        "label": "F",
+        "confidence": 0.848
+      },
+      {
+        "start": 51.467,
+        "end": 54.323,
+        "label": "Dm",
+        "confidence": 0.87
+      },
+      {
+        "start": 54.323,
+        "end": 57.179,
+        "label": "E",
+        "confidence": 0.893
+      },
+      {
+        "start": 57.179,
+        "end": 60.035,
+        "label": "Am",
+        "confidence": 0.779
+      },
+      {
+        "start": 60.035,
+        "end": 62.891,
+        "label": "F",
+        "confidence": 0.794
+      },
+      {
+        "start": 62.891,
+        "end": 64.319,
+        "label": "Dm",
+        "confidence": 0.941
+      },
+      {
+        "start": 64.319,
+        "end": 65.747,
+        "label": "E",
+        "confidence": 0.887
+      },
+      {
+        "start": 65.747,
+        "end": 68.615,
+        "label": "Am",
+        "confidence": 0.756
+      },
+      {
+        "start": 68.615,
+        "end": 70.031,
+        "label": "F",
+        "confidence": 0.965
+      },
+      {
+        "start": 70.031,
+        "end": 71.459,
+        "label": "E",
+        "confidence": 0.765
+      },
+      {
+        "start": 71.459,
+        "end": 78.647,
+        "label": "Am",
+        "confidence": 0.82
+      },
+      {
+        "start": 78.647,
+        "end": 79.643,
+        "label": "N",
+        "confidence": 1.0
+      }
+    ]
+  },
+  "rhythm": {
+    "tempoTruthBpm": 84.0,
+    "tempoEstimatedBpm": 84.0,
+    "tempoErrorBpm": 0.0,
+    "tempoErrorPct": 0.0,
+    "beatsTruth": 109,
+    "beatsEstimated": 103,
+    "beatFMeasure70ms": 0.9717,
+    "beatPrecision": 1.0,
+    "beatRecall": 0.945,
+    "meanBeatOffsetMs": 33.69,
+    "meanAbsBeatOffsetMs": 33.69
+  },
+  "key": {
+    "truth": "A minor",
+    "separatedStems": {
+      "reported": "A minor",
+      "tuningSemitones": 0.0,
+      "keyBest": "A minor",
+      "keyCorrelation": 0.9283,
+      "keyRunnerUp": "A major",
+      "keyMargin": 0.3361
+    },
+    "trueHarmonicStems": {
+      "reported": "A minor",
+      "tuningSemitones": 0.01,
+      "keyBest": "A minor",
+      "keyCorrelation": 0.928,
+      "keyRunnerUp": "A major",
+      "keyMargin": 0.3323
+    },
+    "trueHarmonicStemsTrueBeatsBest": "A minor"
+  },
+  "analysisTimings": {
+    "rhythmSeconds": 3.49,
+    "chordsAndKeySeconds": 3.59
+  },
+  "warningsSeparated": [
+    "Chords are simplified to major and minor triads."
+  ],
+  "processMemory": {
+    "rssMb": 2917.8,
+    "peakRssMb": 3145.5
+  }
+}

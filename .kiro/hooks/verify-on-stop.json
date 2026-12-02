@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "verify-before-turn-ends",
+      "description": "Runs `npm run verify` (lint, types, unit/property tests both sides, Playwright e2e). A non-zero exit makes Kiro continue the turn with the failure output, so no turn ends on a red build.",
+      "trigger": "Stop",
+      "action": { "type": "command", "command": "node scripts/verify.mjs" },
+      "timeout": 900,
+      "enabled": true
+    }
+  ]
+}

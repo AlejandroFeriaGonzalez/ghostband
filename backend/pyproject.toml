@@ -1,0 +1,75 @@
+[project]
+name = "ghostband-backend"
+version = "0.1.0"
+description = "GhostBand backend: source separation (Demucs/PyTorch) and chord analysis (librosa) behind a small FastAPI service."
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "demucs==4.0.1",
+    "fastapi>=0.165.0",
+    "librosa>=0.11.0",
+    "numpy>=2.4.6",
+    "pydantic>=2.14.4",
+    "python-multipart>=0.0.34",
+    "scipy>=1.17.1",
+    "soundfile>=0.14.0",
+    "torch==2.5.1",
+    "torchaudio==2.5.1",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[tool.uv]
+# Lock only for the two targets we run on: the Windows dev machine (CUDA) and
+# the Linux CPU container (backend/Dockerfile).
+environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu124", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+]
+torchaudio = [
+    { index = "pytorch-cu124", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "hypothesis>=6.170.27",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-include = ["../scripts/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: runs the real Demucs model (excluded from npm run verify; run with -m slow)"]
+addopts = "-m 'not slow'"

@@ -1,0 +1,237 @@
+import { describe, expect, it } from 'vitest';
+import { AM, BEATS, C, F, G, Harness, PROGRESSION, seg } from './testkit';
+
+describe('adaptive reducer: hero flow', () => {
+  it('first chord: pressing play waits at once; playing it counts the band in', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.play();
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    expect(h.band.playing).toBe(false);
+    h.advance(0.5);
+    expect(h.band.position).toBe(0);
+    h.chord(AM);
+    expect(h.state.status).toBe('CHORD_RECOGNIZED');
+    h.advance(0.2);
+    expect(h.band.playing).toBe(true);
+    expect(h.effects.find((e) => e.type === 'playBand')).toMatchObject({ from: 0 });
+  });
+
+  it('chord change missed: band plays 200 ms of grace, fades, jumps back to the change and waits', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.countIn();
+    h.advanceTo(2.0);
+    expect(h.state.status).toBe('PLAYING');
+    h.advance(0.25);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    expect(h.band.playing).toBe(false);
+    expect(h.band.position).toBe(2);
+    const pause = h.effects.find((e) => e.type === 'pauseBand' && e.checkpointIndex === 1);
+    expect(pause).toMatchObject({ fadeOutSec: 0.03 });
+  });
+
+  it('wrong chord keeps waiting; right chord resumes from the exact change', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.countIn();
+    h.advanceTo(2.3);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    h.chord(G);
+    expect(h.state.liveMatch).toBe('incorrect');
+    h.advance(1);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    expect(h.band.position).toBe(2);
+    h.releaseAll();
+    h.advance(0.5);
+    h.chord(F);
+    expect(h.state.status).toBe('CHORD_RECOGNIZED');
+    const before = h.effects.length;
+    h.advance(0.3);
+    const resume = h.effects.slice(before).find((e) => e.type === 'playBand');
+    expect(resume).toEqual({ type: 'playBand', from: 2, fadeInSec: 0.06 });
+    expect(h.state.outcomes[1]).toBe('afterWait');
+  });
+
+  it('playing in time inside the window never stops the band', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.countIn();
+    for (const [t, chord] of [
+      [2, F],
+      [4, C],
+      [6, G],
+    ] as const) {
+      h.advanceTo(t - 0.1);
+      h.chord([...chord]);
+      h.advance(0.05);
+      h.releaseAll();
+    }
+    h.advanceTo(7.9);
+    expect(h.effects.filter((e) => e.type === 'pauseBand')).toHaveLength(0);
+    expect(h.state.stats.onTime).toBe(3);
+  });
+
+  it('a chord played before the window opens does not count (must be re-struck)', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.countIn();
+    h.advanceTo(1.2); // window for F opens at 1.5
+    h.chord(F); // held through the change
+    h.advanceTo(2.0);
+    h.advance(0.25);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+  });
+});
+
+describe('adaptive reducer: edge cases', () => {
+  it('held notes across a change: holding Am then releasing A while adding F works', () => {
+    // Am -> F share A and C. Holding A C E, the E is foreign to F.
+    const h = new Harness(PROGRESSION, BEATS);
+    h.play();
+    h.chord(AM);
+    h.advanceTo(2.3);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    h.chord([53]); // add F; E still held -> incorrect
+    expect(h.state.liveMatch).toBe('incorrect');
+    h.release([64]); // let go of E -> F A C held, F is fresh
+    expect(h.state.status).toBe('CHORD_RECOGNIZED');
+  });
+
+  it('consecutive chords sharing notes: stale shared notes alone never resolve', () => {
+    const chords = [seg(0, 2, 'C', 0, 'maj'), seg(2, 4, 'Am', 9, 'min'), seg(4, 6, 'C', 0, 'maj')];
+    const h = new Harness(chords, BEATS);
+    h.play();
+    h.chord(C);
+    h.advance(0.2);
+    h.release([55]); // keep C and E held (shared with Am)
+    h.advanceTo(2.3);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    expect(h.state.liveMatch).toBe('none');
+    h.chord([57]); // fresh A completes Am
+    expect(h.state.status).toBe('CHORD_RECOGNIZED');
+  });
+
+  it('the same chord returning after a gap is waited for again', () => {
+    const chords = [seg(0, 2, 'Am', 9, 'min'), seg(2, 3, 'N', null, null), seg(3, 5, 'Am', 9, 'min')];
+    const h = new Harness(chords, BEATS);
+    h.play();
+    h.chord(AM);
+    h.advanceTo(3.3);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    expect(h.state.position).toBe(3);
+    h.releaseAll();
+    h.chord(AM);
+    expect(h.state.status).toBe('CHORD_RECOGNIZED');
+  });
+
+  it('seeking while waiting drops evidence and recomputes the next checkpoint', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.countIn();
+    h.advanceTo(2.3);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    h.send({ type: 'seek', position: 4.5, at: h.now });
+    expect(h.state.status).toBe('PLAYING');
+    expect(h.state.recent).toHaveLength(0);
+    expect(h.state.checkpoints[h.state.cpIndex]!.label).toBe('G');
+    h.send({ type: 'seek', position: 4, at: h.now });
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    expect(h.band.position).toBe(4);
+  });
+
+  it('manual pause while waiting, then play, waits again at the same checkpoint', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.countIn();
+    h.advanceTo(2.3);
+    h.send({ type: 'pause', at: h.now });
+    expect(h.state.status).toBe('PAUSED');
+    h.advance(1);
+    h.play();
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    expect(h.band.playing).toBe(false);
+    h.chord(F);
+    expect(h.state.status).toBe('CHORD_RECOGNIZED');
+  });
+
+  it('MIDI disconnect while waiting: keeps waiting, shows a hint, other input still works', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.countIn();
+    h.advanceTo(2.3);
+    h.chord([53, 57]);
+    h.send({ type: 'inputDisconnected', at: h.now });
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    expect(h.state.inputHint).toMatch(/disconnected/i);
+    expect(Object.keys(h.state.held)).toHaveLength(0);
+    h.advance(0.5);
+    h.chord(F); // on-screen keys feed the same event path
+    expect(h.state.status).toBe('CHORD_RECOGNIZED');
+  });
+
+  it('skip while waiting resumes from the change; skip while playing prevents the wait', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.play();
+    h.send({ type: 'skip', at: h.now });
+    expect(h.state.status).toBe('RESUMING');
+    expect(h.band.playing).toBe(true);
+    expect(h.band.position).toBe(0);
+    h.advanceTo(1.0);
+    h.send({ type: 'skip', at: h.now }); // skips F ahead of time
+    h.advanceTo(2.5);
+    expect(h.state.status).toBe('PLAYING');
+    expect(h.state.outcomes.slice(0, 2)).toEqual(['skipped', 'skipped']);
+  });
+
+  it('switching to Learn while waiting resumes the band; Learn never pauses', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.countIn();
+    h.advanceTo(2.3);
+    h.send({ type: 'setMode', mode: 'learn', at: h.now });
+    expect(h.state.status).toBe('RESUMING');
+    expect(h.band.position).toBe(2);
+    h.advance(6.5);
+    expect(h.state.status).toBe('COMPLETED');
+    expect(h.effects.filter((e) => e.type === 'pauseBand')).toHaveLength(1);
+    expect(h.state.outcomes.slice(1)).toEqual(['missed', 'missed', 'missed']);
+  });
+
+  it('switching to Adaptive mid-song starts waiting at the next change', () => {
+    const h = new Harness(PROGRESSION, BEATS, 'jam');
+    h.play();
+    expect(h.state.status).toBe('PLAYING');
+    h.advanceTo(2.5);
+    h.send({ type: 'setMode', mode: 'adaptive', at: h.now });
+    h.advanceTo(4.0);
+    h.advance(0.25);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    expect(h.band.position).toBe(4);
+  });
+
+  it('Learn: hit, incomplete and wrong feedback per chord', () => {
+    const h = new Harness(PROGRESSION, BEATS, 'learn');
+    h.countIn();
+    h.advanceTo(2.1);
+    h.chord([53, 57]); // incomplete F
+    h.advance(0.1);
+    h.releaseAll();
+    h.advanceTo(4.1);
+    h.chord([50, 54]); // wrong for C
+    h.advance(0.1);
+    h.releaseAll();
+    h.advance(4.5);
+    expect(h.state.status).toBe('COMPLETED');
+    expect(h.state.outcomes).toEqual(['onTime', 'incomplete', 'wrong', 'missed']);
+    expect(h.effects.filter((e) => e.type === 'pauseBand')).toHaveLength(0);
+  });
+
+  it('end of song completes; play again restarts from the top', () => {
+    const h = new Harness(PROGRESSION, BEATS, 'jam');
+    h.play();
+    h.advance(8.5);
+    expect(h.state.status).toBe('COMPLETED');
+    h.play();
+    expect(h.state.status).toBe('PLAYING');
+    expect(h.band.position).toBe(0);
+  });
+
+  it('note-on with velocity 0 is a note-off', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.chord([60]);
+    h.send({ type: 'noteOn', midi: 60, velocity: 0, at: h.now });
+    expect(h.state.held).toEqual({});
+  });
+});

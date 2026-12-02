@@ -1,0 +1,31 @@
+# NOTE: never ignore .kiro/ or anything under it (hackathon rule).
+
+# Node
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
+
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# Runtime data: uploads, generated stems, model weights, caches
+backend/data/
+*.th
+*.pt
+*.ckpt
+
+# Local logs / scratch
+.logs/
+.env
+screenshots/tmp/
+
+# Derived demo mix (regenerate with npm run demo:generate)
+demo/out/

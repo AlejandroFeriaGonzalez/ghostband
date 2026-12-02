@@ -4,7 +4,7 @@
 
 ## 1. Situation
 
-You are building GhostBand inside Kiro, as an entry for the Kiroween 2026 hackathon (Frankenstein category). I am a solo developer on Windows 11 and I will be away from the keyboard for most of the build. Nobody reviews your steps as you go, so this brief tries to give you what you need to decide, verify and keep going by yourself. Where it explains a reason, use the reason to settle the cases it doesn't cover.
+You are building GhostBand in Kiro CLI (the V3 agent harness, started with all tools trusted), as an entry for the Kiroween 2026 hackathon (Frankenstein category). I am a solo developer on Windows 11, working from PowerShell, and I will be away from the keyboard for most of the build. The session may end and be resumed with `kiro-cli chat --resume`; when that happens you start without the earlier conversation, so the files in the repo are your memory. Nobody reviews your steps as you go, so this brief tries to give you what you need to decide, verify and keep going by yourself. Where it explains a reason, use the reason to settle the cases it doesn't cover.
 
 Three things outrank everything else in this document:
 
@@ -58,7 +58,8 @@ Learn and Adaptive share the matcher and the guidance UI. The only difference is
 - **Commit after every green milestone** with a descriptive message, and tag milestones (`hero-ready`, `pipeline-ready`, `submission-ready`). If a remote named `origin` exists and pushing works, push; otherwise keep committing locally.
 - **Keep `docs/STATUS.md` current**: clock time, milestone, what is verified and by which test, what was cut, what is next. It is how I catch up in two minutes and how you resume. At the start of any session, read it and the spec task lists and continue from the first unfinished task.
 - **Run slow things in the background** (PyTorch install, model download, separation runs) and keep working on something else meanwhile.
-- **Leave me a list.** What only I can do goes in `docs/HUMAN_CHECKLIST.md` with exact steps and never blocks you: testing with the physical Arturia MiniLab 3, creating and pushing the GitHub repo, enabling hosting, recording and uploading the video, the Devpost form.
+- **Leave me a list.** What only I can do goes in `docs/HUMAN_CHECKLIST.md` with exact steps and never blocks you: testing with the physical Arturia MiniLab 3, enabling hosting, saving the Kiro CLI session archives as evidence (`/chat save docs/kiro-sessions/<name>.zip`), recording and uploading the video, the Devpost form.
+- **If something needs my approval or a credential, don't wait for it.** Note it in the checklist and carry on with other work.
 - **Stay inside the repo folder.** Install dependencies into the project's own environments (npm for the frontend, uv for Python; see section 8). Keep secrets, model weights, uploaded songs and stems generated from them out of git.
 
 ## 5. The demo session comes first
@@ -196,14 +197,14 @@ Cut lines: if M4 is not green by 3 December 18:00 UTC, stop everything else unti
 
 ## 11. Using Kiro
 
-How Kiro was used is a fifth of the score, and an entry with too little Kiro use is disqualified. Use each feature where it does real work for this project, and skip any that would only be decoration, because the write-up has to describe what actually helped. Config formats changed in recent Kiro versions, so check the current documentation for the installed version before writing files under `.kiro/`.
+How Kiro was used is a fifth of the score, and an entry with too little Kiro use is disqualified. Use each feature where it does real work for this project, and skip any that would only be decoration, because the write-up has to describe what actually helped. The whole build runs in Kiro CLI, so use the CLI's own versions of each feature and say so in the write-up. Config formats changed in V3, so check the current documentation (kiro.dev/docs, or ask Kiro's built-in introspection) and `kiro-cli --version` before writing files under `.kiro/`. After creating steering, hooks, agents or MCP config, confirm they actually load (for example with `/config`, or by triggering a hook and seeing its effect) and record how you confirmed it.
 
 - **Steering.** `product.md` (vision, the hero moment, scope and exclusions, the nothing-fake rule), `tech.md` (stack, pinned versions, commands) and `structure.md` (layout and module boundaries), always included. Add one scoped file with the real-time rules (audio timing never depends on React, one audio clock, pure reducers for musical logic) that applies when working on the engine folders.
 - **Specs.** One spec per slice, each with requirements, design and tasks in Kiro's native format: `demo-session`, `audio-midi-core`, `adaptive-engine`, `analysis-pipeline`, `studio-ux`. Write acceptance criteria that a test can check, and keep task status truthful.
 - **Property-based testing.** The matcher and the state machine suit it well. Derive properties from the spec and test them with fast-check and Hypothesis: the match result is unchanged by octave shifts, inversions and duplicated notes; evidence containing a foreign pitch class is never `correct`; the band never resumes from waiting without a correct match or a skip; a checkpoint causes at most one pause; position after resume equals the checkpoint time; random event sequences never produce an invalid state; chord segments from the backend are ordered, non-overlapping and consistent with their labels. When a property finds a bug, note the counterexample in `docs/KIRO_USAGE.md`.
-- **Hooks.** Run the relevant tests when engine or service files change, and lint and type-check on save. Add others only if they catch real problems.
+- **Hooks.** Standalone JSON files in `.kiro/hooks/` (schema `"version": "v1"`, PascalCase triggers). A `PostFileSave` hook that runs the relevant unit tests when files under the engine or service folders change, one that lints and type-checks edited TypeScript, and a `Stop` hook that runs `npm run verify` so no turn ends on a red build. Hook commands run on Windows, so make sure each one works from PowerShell and keep slow suites out of per-save hooks. Add others only if they catch real problems.
 - **MCP.** Connect a browser-automation server and use it for the screenshot reviews and console checks in section 4. Connect a documentation server if it helps with Tone.js, Web Audio or Web MIDI details.
-- **Custom agents and sub-agents.** A reviewer agent that checks engine changes against the real-time steering rules, and parallel sub-agents where work is independent (the backend feasibility spike alongside frontend scaffolding).
+- **Custom agents and sub-agents.** A reviewer agent in `.kiro/agents/` that checks engine changes against the real-time steering rules, and sub-agents for independent work running in parallel (the backend feasibility spike alongside frontend scaffolding). If background Workflows are available in this CLI version, consider them for the long separation and measurement runs.
 - **Skills and Powers.** Use any that match the stack. If none do, say so in the usage log.
 
 Keep `docs/KIRO_USAGE.md` as you go: which feature, where, and what it changed or caught, with file paths and commit hashes. It is the raw material for the submission write-up, so it records only what happened.

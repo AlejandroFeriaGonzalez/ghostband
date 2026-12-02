@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "lint-and-typecheck-typescript-on-save",
+      "description": "ESLint on the saved TypeScript file plus a project-wide tsc type check.",
+      "trigger": "PostFileSave",
+      "matcher": "frontend[\\\\/].*\\.(ts|tsx)$",
+      "action": { "type": "command", "command": "node scripts/hooks/run.mjs ts-check" },
+      "timeout": 120,
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "engine-unit-tests-on-save",
+      "description": "Runs the engine and service unit/property tests (vitest, ~1 s) when the agent saves a file under frontend/src/engine or frontend/src/services.",
+      "trigger": "PostFileSave",
+      "matcher": "frontend[\\\\/]src[\\\\/](engine|services)[\\\\/].*\\.(ts|tsx)$",
+      "action": { "type": "command", "command": "node scripts/hooks/run.mjs engine-tests" },
+      "timeout": 90,
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "ghostband",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Your favorite band is missing one member: you.",
+  "license": "MIT",
+  "scripts": {
+    "verify": "node scripts/verify.mjs",
+    "verify:fast": "node scripts/verify.mjs --fast",
+    "dev": "npm --prefix frontend run dev",
+    "backend": "uv run --directory backend uvicorn app.main:app --port 8000",
+    "demo:generate": "uv run --directory backend python ../scripts/generate_demo.py"
+  }
+}

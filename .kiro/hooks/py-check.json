@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "python-lint-and-fast-tests-on-save",
+      "description": "Ruff on the saved backend Python file plus the fast pytest suite (slow Demucs tests are excluded by marker).",
+      "trigger": "PostFileSave",
+      "matcher": "backend[\\\\/].*\\.py$",
+      "action": { "type": "command", "command": "node scripts/hooks/run.mjs py-check" },
+      "timeout": 180,
+      "enabled": true
+    }
+  ]
+}

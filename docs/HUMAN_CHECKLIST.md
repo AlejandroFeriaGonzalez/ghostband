@@ -1,0 +1,81 @@
+# Human checklist
+
+Things only you can do, in order. None of them blocks the build. Commands are for PowerShell in the repo root (`C:\Users\aleja\Documents\projects\ghostband`).
+
+## 1. Listen to the demo (5 min)
+The agent can't hear. Open the app and judge the mix by ear.
+```powershell
+npm.cmd run dev
+```
+Open http://localhost:5173/#/demo, press Play in Jam. Check: levels feel balanced, nothing clips, the lead and pad are pleasant, the ending fades cleanly. If something is off, the levels are in `scripts/generate_demo.py` (`level = {...}` and `wet = {...}` near the end of `render()`); regenerate with `npm.cmd run demo:generate` and run `npm.cmd run verify`.
+
+## 2. Test with the Arturia MiniLab 3 (15 min)
+This is the one piece nothing automated covers (the real Web MIDI adapter).
+1. Plug in the MiniLab 3, then open http://localhost:5173/#/demo in **Chrome or Edge**. Allow MIDI when the browser asks.
+2. The header chip should show the device name (green dot). Settings → MIDI keyboard lists it.
+3. Jam: play keys. The piano sounds immediately and the on-screen keys light up. Try soft and hard notes (velocity).
+4. Adaptive: press Play. The band waits for Am. Play A–C–E anywhere on the keyboard: it starts. Don't play at the next change: the band stops at F and shows *"Your band is waiting for you."* Play a wrong chord (keeps waiting, "Not that one"), then F–A–C: it comes back from the change.
+5. **Unplug the MiniLab while waiting.** The band keeps waiting and shows "MIDI device disconnected…". Click the on-screen keys A, C, E (or play on the computer keyboard): it continues. Plug it back in: the chip shows it again without reloading.
+6. Hold a chord and Alt-Tab away: no note should stick.
+7. Settings → Latency shows base/output latency. If notes feel late, try "Interactive" (default) and note the numbers.
+Write anything odd into `docs/STATUS.md` under "Hand checks".
+
+## 3. Confirm the Kiro hooks load (2 min)
+The hooks were created mid-session, so they were never seen firing inside Kiro.
+```powershell
+kiro-cli chat --resume
+```
+Then type `/hooks` and `/config`. Expect four hooks (`engine-unit-tests-on-save`, `lint-and-typecheck-typescript-on-save`, `python-lint-and-fast-tests-on-save`, `verify-before-turn-ends`), the agent `engine-reviewer`, and four steering files. Record the result in `docs/KIRO_USAGE.md` ("Hooks → Confirmation status").
+
+## 4. Add the Playwright MCP server (optional, 2 min)
+The agent was blocked from writing `.kiro/settings/mcp.json`. To add it, create that file with:
+```json
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest", "--viewport-size", "1440,900", "--output-dir", "screenshots/tmp"],
+      "timeout": 120000
+    }
+  }
+}
+```
+If `npx` doesn't start in Kiro on Windows, use `"command": "cmd", "args": ["/c", "npx", "-y", "@playwright/mcp@latest", ...]`. Check with `/mcp`. Only claim MCP use in the write-up if it was actually used.
+
+## 5. Save the Kiro session archive as evidence
+In the Kiro CLI session that built the project:
+```
+/chat save docs/kiro-sessions/ghostband-build.zip
+```
+(add `-f` to overwrite). Commit it:
+```powershell
+git add docs/kiro-sessions; git commit -m "Kiro CLI session archive"; git push
+```
+
+## 6. Enable hosting (GitHub Pages, 5 min)
+1. GitHub → repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. **Actions → Deploy to GitHub Pages → Run workflow** (defaults: base path `/ghostband/`, no backend).
+3. The URL will be `https://alejandroferiagonzalez.github.io/ghostband/`. Open it, press **Try the demo**, switch to Adaptive, press Play: the band should wait for Am.
+4. Put the URL in `README.md` (line "Live demo") and in the Devpost form.
+
+The same build was smoke-tested locally with `frontend/e2e/hosted.spec.ts` (see the commands at the top of that file).
+
+## 7. Make sure the repo is public
+GitHub → Settings → General → Danger zone → Change visibility → Public. Check that GitHub shows "MIT license" on the repo page and that the `.kiro/` folder is visible.
+
+## 8. Record the video (under 3 minutes)
+Follow `docs/VIDEO_SCRIPT.md`. Use only the demo music (Lantern Hollow) and, for the upload shot, the excerpt `backend/data/e2e-upload.wav` or a mix you made yourself. No commercial songs anywhere in the video.
+- Before recording, process the upload once so the cut is honest: `npm.cmd run backend`, `npm.cmd run dev`, upload, wait for "ready".
+- Screen-record at 1440×900 or 1920×1080; record the MiniLab audio and the system audio.
+Upload to YouTube or Vimeo as public or unlisted.
+
+## 9. Devpost submission (before Fri 4 Dec 2026, 22:00 UTC)
+Draft text is in `docs/DEVPOST.md`. You need: repo URL, hosted URL, video URL, category **Frankenstein**, the Kiro write-up (section in `DEVPOST.md`, built from `docs/KIRO_USAGE.md`).
+
+## 10. Optional: build the backend container
+Not built yet (no Docker on this machine).
+```powershell
+docker build -t ghostband-backend backend
+docker run -p 8000:8000 -e GHOSTBAND_CORS_ORIGINS=http://localhost:5173 ghostband-backend
+```
+Then `Invoke-WebRequest http://localhost:8000/api/health`.

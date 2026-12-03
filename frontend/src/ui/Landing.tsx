@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { checkBackend, type BackendState } from '../services/api/client';
+import { checkBackend, type BackendState, type SeparationModel } from '../services/api/client';
 import { GhostMark, Wordmark } from './Logo';
 import { navigate } from './App';
 
 const ACCEPT = ['.mp3', '.wav'];
 
-export function Landing({ onUpload }: { onUpload: (file: File) => void }) {
+export function Landing({ onUpload }: { onUpload: (file: File, model: SeparationModel) => void }) {
   const [backend, setBackend] = useState<BackendState | null>(null);
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sixStems, setSixStems] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export function Landing({ onUpload }: { onUpload: (file: File) => void }) {
       return;
     }
     setError(null);
-    onUpload(file);
+    onUpload(file, sixStems ? 'htdemucs_6s' : 'htdemucs');
   };
 
   const onDrop = (e: DragEvent) => {
@@ -92,6 +93,15 @@ export function Landing({ onUpload }: { onUpload: (file: File) => void }) {
             </button>
           </div>
 
+          {available && (
+            <label className="check model-opt">
+              <input type="checkbox" checked={sixStems} onChange={(e) => setSixStems(e.target.checked)} />
+              <span>
+                Six stems (experimental): separates piano and guitar too, but its piano stem is known to be weak. Default is four stems, where keys live in
+                "Other".
+              </span>
+            </label>
+          )}
           {error && (
             <p className="form-error" role="alert">
               {error}

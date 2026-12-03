@@ -45,3 +45,9 @@ Writing `.kiro/settings/mcp.json` is blocked by a Kiro permission rule in this s
 
 ## Hook commands go through one Node script (M1)
 Kiro does not document which shell runs hook commands on Windows, so each hook runs `node scripts/hooks/run.mjs <task>`, which works under cmd.exe and PowerShell 5.1 alike.
+
+## Six-stem model opt-in (M6)
+Landing page checkbox "Six stems (experimental)" sends `model=htdemucs_6s`. Ran for real once on the demo mix: 6.4 s for 79.6 s on CUDA (12.4x realtime; model load 19.6 s including the first download). The backend adds a warning to the manifest that its piano stem is weak.
+
+## Cut: playback speed (M6)
+Changing `AudioBufferSourceNode.playbackRate` also changes pitch (at 0.75x a song drops about 5 semitones), so the chords the player hears would no longer match the chords the matcher expects. Doing it properly needs a time-stretch (phase vocoder or WSOLA) applied to every stem, which is a new DSP component in the playback path of the hero moment. Rejected for risk; Adaptive Mode already gives the player all the time they need at each change. Next on the optional list (loop a section) was done instead.

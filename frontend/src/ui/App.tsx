@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Landing } from './Landing';
 import { Processing } from './Processing';
 import { StudioRoute } from './Studio';
+import type { SeparationModel } from '../services/api/client';
 
 export type Route = { name: 'landing' } | { name: 'demo' } | { name: 'song'; id: string } | { name: 'upload' };
 
@@ -20,7 +21,7 @@ export function navigate(hash: string) {
 
 export function App() {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [pending, setPending] = useState<{ file: File; model: SeparationModel } | null>(null);
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash(window.location.hash));
@@ -28,8 +29,8 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  const startUpload = useCallback((file: File) => {
-    setPendingFile(file);
+  const startUpload = useCallback((file: File, model: SeparationModel) => {
+    setPending({ file, model });
     navigate('#/upload');
   }, []);
 
@@ -39,7 +40,7 @@ export function App() {
     case 'demo':
       return <StudioRoute key="demo" source={{ kind: 'demo' }} />;
     case 'upload':
-      return pendingFile ? <Processing key="upload" file={pendingFile} /> : <Landing onUpload={startUpload} />;
+      return pending ? <Processing key="upload" file={pending.file} model={pending.model} /> : <Landing onUpload={startUpload} />;
     case 'song':
       return <StudioRoute key={route.id} source={{ kind: 'song', id: route.id }} />;
   }

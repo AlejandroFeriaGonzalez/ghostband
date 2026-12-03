@@ -1,0 +1,55 @@
+# How Kiro was used
+
+The whole build ran in **Kiro CLI 3.8.1** (V3 agent harness, started with all tools trusted, Windows 11 / PowerShell 5.1), in one session that started 2 Dec 2026 22:50 UTC. This log records only what happened, with paths and commits. Commit hashes refer to `git log` on `main`.
+
+## Steering (`.kiro/steering/`)
+| File | Inclusion | What it does |
+|---|---|---|
+| `product.md` | always | vision, the hero moment, modes, the nothing-fake rule, scope and exclusions, deadline |
+| `tech.md` | always | pinned stack, Windows/PowerShell gotchas (`npm.cmd`, no `&&`, never bare `python`), every command |
+| `structure.md` | always | folder layout and module boundaries (e.g. `engine/adaptive` imports no React/DOM/audio) |
+| `realtime-rules.md` | `fileMatch` on `frontend/src/engine/**`, `frontend/src/services/midi/**` | nine binding rules: one audio clock, one AudioContext, fresh source nodes, ramps, no React in timing paths, pure reducers, no LLM, MIDI hygiene, testability |
+
+**How loading was confirmed:** in this CLI session, Kiro injected each file into the agent's context as an "Included Rules" block right after it was created. `realtime-rules.md` was injected only once the agent started editing files under `frontend/src/engine/` (the `fileMatch` worked); `tech.md` appeared as soon as it was written. The boundary rule in `structure.md` is also enforced mechanically by ESLint (`frontend/eslint.config.js`: `no-restricted-imports` / `no-restricted-globals` on `src/engine/adaptive/**`).
+
+## Custom agent (`.kiro/agents/engine-reviewer.md`)
+A read-only reviewer with `realtime-rules.md`, `structure.md`, `product.md` and the two engine specs as resources. It checks diffs rule by rule and ends with `ENGINE_REVIEW: PASS|FAIL`.
+- **Run 1** (by the audio/MIDI sub-agent, before commit `82cadd8`): found 3 bugs, all fixed with regression tests: a click when loading/disposing within 30 ms of a pause (sources disconnected before their fade ended), a stuck synth note because `PolySynth.releaseAll` does not mark voices released, and stuck keys on macOS because no keyup arrives while Cmd is held.
+- **Run 2** (on `frontend/src/engine/conductor.ts`, after `ce81493`): found that the end of the song was detected only if a 10 ms tick landed in the last 10 ms, so the reducer could stay `PLAYING` forever at the end. Fixed by adding `BandEngine.isRunning` and checking after the tick; covered by the e2e test *end of song: playback completes* (commit `9b2b508`). It also flagged same-pitch-on-two-sources note-offs and a dead first click after blur on the on-screen piano; both fixed in `9b2b508`.
+
+## Sub-agents (parallel work)
+| When | Agents run in parallel | Outcome |
+|---|---|---|
+| M0 | `introspect` | Current V3 formats for steering, hooks (`"version": "v1"`, PascalCase triggers, Stop-hook exit-code semantics), agents, MCP, specs, `/chat save`. Used to write every file under `.kiro/`. |
+| M2–M3 | `general-task-execution` x2: **backend pipeline** (analysis, FastAPI, worker, Dockerfile, measurement script) and **frontend real-time core** (audio engine, Tone.js piano, Web MIDI, keyboard input) | Both landed in `82cadd8`. The backend agent ran the real Demucs measurement (98.8 % chord accuracy) and found and fixed a tempo-estimation drift bug; the frontend agent verified the Salamander piano licence from two primary sources before downloading samples. |
+| After M5 | `general-task-execution` x2: **spec writer** and **design critic** | The spec writer produced the five specs and cross-checked 186 cited test names against the test files (`dc8a694`). The design critic sampled pixel colours from the screenshots and found 15 concrete problems (e.g. target keys at 1.3:1 contrast, the band dimmest at the moment it should come back, the waiting card far from the held playhead). The fixes are in `e1b45c0`. |
+
+## Specs (`.kiro/specs/`)
+Five specs in Kiro's requirements / design / tasks format: `demo-session`, `audio-midi-core`, `adaptive-engine`, `analysis-pipeline`, `studio-ux`. **Honest note on order:** the brief's milestones put working code first, so the specs were written after the first implementation, from the brief plus the code, and are used as the acceptance checklist and task tracker from then on. Each `[x]` task names the test that covers it; untested or manual items (MiniLab 3 hardware test, Docker build, real Web MIDI in a browser) stay `[ ]`.
+
+## Property-based testing
+- **fast-check** (`frontend/src/engine/adaptive/matcher.test.ts` P1–P5, `reducer.property.test.ts` P6–P10): octave/inversion/duplicate invariance, a foreign pitch class is never `correct`, stale notes never count, random event sequences never produce an invalid state (`stateErrors`), the band never leaves waiting without a correct match or an explicit user action, at most one pause per checkpoint per pass, resume position equals the checkpoint time, Jam/Learn never pause for a chord. No product bug was found by these properties. They did expose a weak generator: a "generator sanity" test showed random scenarios never reached `COMPLETED`, so long-advance actions were added to make the other properties meaningful.
+- **Hypothesis** (`backend/tests/test_analysis.py`): segment post-processing yields ordered, non-overlapping, label-consistent segments; tempo from frame-quantised, jittered beats with missed beats. **Counterexample:** run against the first tempo estimator, Hypothesis found `bpm=130.875, n=44` (no jitter, nothing missing) estimated as 132.37 BPM: beat times quantised to analysis frames biased the median interval and drifted over many beats. The real-pipeline measurement had shown the same bug as 83.35 BPM on the 84 BPM demo. Fixed with a gap-by-gap index count and a line fit; the demo now measures 84.0 BPM.
+
+## Hooks (`.kiro/hooks/`)
+Standalone `"version": "v1"` files. Every command calls `node scripts/hooks/run.mjs <task>` because Kiro does not document which shell runs hook commands on Windows.
+| File | Trigger | Runs |
+|---|---|---|
+| `engine-tests.json` | `PostFileSave`, `frontend/src/(engine\|services)/**/*.ts(x)` | vitest on engine + services (about 1 s) |
+| `ts-check.json` | `PostFileSave`, `frontend/**/*.ts(x)` | ESLint on the saved file + `tsc -b --noEmit` |
+| `py-check.json` | `PostFileSave`, `backend/**/*.py` | ruff on the file + fast pytest |
+| `verify-on-stop.json` | `Stop` | `node scripts/verify.mjs`; exit 1 makes Kiro continue the turn with the failure |
+
+**Confirmation status:** each command was run from PowerShell with a fake STDIN event and returned exit 0 (`[hook engine-tests] vitest engine+services ok`, etc.). Hooks load at session start, and these were created mid-session, so they have **not yet been seen firing inside Kiro**. The human checklist asks for `/hooks` in a new session to confirm.
+
+## MCP
+A Playwright MCP server was planned for screenshot reviews. Writing `.kiro/settings/mcp.json` was **blocked by a Kiro permission rule** in this session, so no MCP server was used. Screenshot reviews and console checks ran through Playwright directly (`frontend/e2e/screenshots.spec.ts`, every e2e test fails on any console error). The config to add is in `docs/HUMAN_CHECKLIST.md`.
+
+## Skills and Powers
+No installed skill or Power matched this stack closely enough to be worth using; none was used. (A `context7-mcp` skill was available for library docs; the Tone.js and Web Audio questions were settled by reading the installed packages' sources and types instead.)
+
+## Background Workflows
+Available in 3.8.1 only after enabling `chat.enableWorkflows` and restarting the CLI, which would have ended this unattended session. Not used. Long runs (PyTorch install, Demucs feasibility, separation timings) ran as background processes instead.
+
+## One-command proof
+`npm run verify` (`scripts/verify.mjs`) runs ESLint, `tsc`, vitest/fast-check, ruff, mypy, pytest/Hypothesis, the hosted-build check and the Playwright e2e suite from PowerShell. Every milestone commit was made on a green verify.

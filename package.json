@@ -5,6 +5,8 @@
   "description": "Your favorite band is missing one member: you.",
   "license": "MIT",
   "scripts": {
+    "setup": "npm --prefix frontend ci && uv sync --directory backend && npm run demo:generate",
+    "setup:tests": "node scripts/install-browsers.mjs",
     "verify": "node scripts/verify.mjs",
     "verify:fast": "node scripts/verify.mjs --fast",
     "dev": "npm --prefix frontend run dev",

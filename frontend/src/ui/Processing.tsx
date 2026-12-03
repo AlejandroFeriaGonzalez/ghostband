@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, getSong, retrySong, uploadSong, type SongStatus, type Stage } from '../services/api/client';
+import { ApiError, getSong, retrySong, uploadSong, type SeparationModel, type SongStatus, type Stage } from '../services/api/client';
 import { Wordmark } from './Logo';
 import { navigate } from './App';
 
@@ -17,7 +17,7 @@ type Phase =
   | { kind: 'error'; message: string; retryable: boolean; at: Stage | 'uploading' };
 
 /** Processing page. Shows the real pipeline stage from the backend; percentages only for upload bytes. */
-export function Processing(props: { file: File } | { id: string; initial?: SongStatus }) {
+export function Processing(props: { file: File; model?: SeparationModel } | { id: string; initial?: SongStatus }) {
   const title = 'file' in props ? props.file.name.replace(/\.[^.]+$/, '') : (props.initial?.title ?? 'Your song');
   const [id, setId] = useState<string | null>('id' in props ? props.id : null);
   const [phase, setPhase] = useState<Phase>('file' in props ? { kind: 'uploading', loaded: 0, total: props.file.size } : { kind: 'polling', status: props.initial ?? null });
@@ -26,19 +26,20 @@ export function Processing(props: { file: File } | { id: string; initial?: SongS
   const [attempt, setAttempt] = useState(0);
   const started = useRef(false);
   const file = 'file' in props ? props.file : null;
+  const model: SeparationModel = 'file' in props ? (props.model ?? 'htdemucs') : 'htdemucs';
 
   // Upload once.
   useEffect(() => {
     if (!file || started.current) return;
     started.current = true;
-    uploadSong(file, (p) => setPhase({ kind: 'uploading', loaded: p.loaded, total: p.total }))
+    uploadSong(file, (p) => setPhase({ kind: 'uploading', loaded: p.loaded, total: p.total }), model)
       .then((r) => {
         setId(r.id);
         setPhase({ kind: 'polling', status: null });
         setStageStartedAt(performance.now());
       })
       .catch((e: unknown) => setPhase({ kind: 'error', message: e instanceof Error ? e.message : String(e), retryable: true, at: 'uploading' }));
-  }, [file, attempt]);
+  }, [file, attempt, model]);
 
   // Poll the backend for the real stage.
   useEffect(() => {

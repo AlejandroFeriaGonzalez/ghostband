@@ -68,7 +68,9 @@ export interface UploadProgress {
 }
 
 /** Upload with real byte progress (XHR exposes upload progress; fetch does not). */
-export function uploadSong(file: File, onProgress: (p: UploadProgress) => void): Promise<{ id: string; cached: boolean }> {
+export type SeparationModel = 'htdemucs' | 'htdemucs_6s';
+
+export function uploadSong(file: File, onProgress: (p: UploadProgress) => void, model: SeparationModel = 'htdemucs'): Promise<{ id: string; cached: boolean }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${API_BASE}/api/songs`);
@@ -88,6 +90,7 @@ export function uploadSong(file: File, onProgress: (p: UploadProgress) => void):
     };
     const form = new FormData();
     form.append('file', file);
+    form.append('model', model);
     xhr.send(form);
   });
 }

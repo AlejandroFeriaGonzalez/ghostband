@@ -20,7 +20,8 @@ Beginner and intermediate keyboard players who learn songs on their own, can't r
 - **Jam:** the band plays, you play anything.
 - **Learn:** current and next chord, target keys lit on the piano, per-chord feedback (hit, incomplete, wrong) and a running count. The band never stops.
 - **Adaptive:** the same guidance, but each chord change is a checkpoint. Play it in time (from one beat early) and the band never stops. Miss it and, 200 ms after the change, the band fades out, rewinds to the exact change and waits: *"Your band is waiting for you."* Play the chord and it comes back in by itself. Skip is always available.
-- **Input:** any MIDI keyboard (Web MIDI, hot-plug, all channels), the computer keyboard (home row, Z/X for octave) or the on-screen keys. The instrument is a sampled grand piano.
+- **Practice tools:** loop a four-chord phrase, falling notes that land on the keys at each chord change, and a relaxed setting where root and third are enough.
+- **Input:** any MIDI keyboard (Web MIDI, hot-plug, all channels), the computer keyboard (home row, Z/X for octave) or the on-screen keys. The instrument is a sampled grand piano, or an FM electric piano.
 - **Your own songs:** upload an MP3 or WAV (up to 7 minutes) to the local backend; the processing page shows the real pipeline stages and measured timings.
 
 ## Quick start (Windows, PowerShell)
@@ -38,7 +39,7 @@ npm.cmd run dev          # the app on http://localhost:5173
 ```
 The demo needs no backend: `npm.cmd run dev` alone is enough for **Try the demo**.
 
-Tests: `npm.cmd run setup:tests` once (installs Chromium for Playwright), then `npm.cmd run verify` runs everything: ESLint, TypeScript, Vitest + fast-check, ruff, mypy, pytest + Hypothesis, the hosted-build check, and the Playwright end-to-end tests, including the hero moment.
+[![verify](https://github.com/AlejandroFeriaGonzalez/ghostband/actions/workflows/ci.yml/badge.svg)](https://github.com/AlejandroFeriaGonzalez/ghostband/actions/workflows/ci.yml) Tests: `npm.cmd run setup:tests` once (installs Chromium for Playwright), then `npm.cmd run verify` runs everything: ESLint, TypeScript, Vitest + fast-check, ruff, mypy, pytest + Hypothesis, the hosted-build check, and the Playwright end-to-end tests, including the hero moment.
 
 ## How it works
 Five technologies that don't normally share a body, stitched together through small typed seams (details and diagrams in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)):
@@ -56,7 +57,7 @@ All numbers are from runs on the development machine (RTX 4050 Laptop GPU, Ryzen
 
 | What | Result |
 |---|---|
-| Chord accuracy on separated stems (time-weighted, root + major/minor) | **98.8 %** (100 % with ground-truth beats; target ≥ 85 %) |
+| Chord accuracy on separated stems (time-weighted, root + major/minor) | **98.8 %** (100 % with ground-truth beats; target ≥ 85 %, asserted by `backend/tests/test_chord_accuracy_slow.py`) |
 | Separated stem ↔ true source (waveform correlation) | drums 0.992, bass 0.972, other ↔ keys + lead 0.969 |
 | Stem length / alignment | identical length to the input, 0-sample cross-correlation lag |
 | Tempo / key | 84.0 BPM (truth 84.0); A minor (truth A minor) |
@@ -70,6 +71,7 @@ All numbers are from runs on the development machine (RTX 4050 Laptop GPU, Ryzen
 ## Known limitations
 - **Chords only.** The matcher knows major and minor triads. Sevenths, suspensions and other chords are simplified to the nearest triad, and segments below 0.5 confidence are shown as uncertain and never make the band wait. There is no melody transcription.
 - **The demo is clean, real songs are not.** 98.8 % is measured on a synthetic mix whose stems are known. Accuracy on commercial recordings will be lower and was not measured against ground truth.
+- **No slow-down.** Playback speed was cut: changing the playback rate also changes pitch, which would break chord matching, and a proper time-stretch was out of scope. Adaptive Mode gives the player time at each change instead.
 - **Fixed tempo grid.** Checkpoints use the detected beat grid; there is no continuous tempo following, so songs with strong rubato will feel off.
 - **Uploads need the local backend** (PyTorch + Demucs). The hosted site runs the demo only.
 - **Four stems put keys in "Other"**, together with guitars and synths. The six-stem model separates piano and guitar but is labelled experimental because its piano stem is weak.

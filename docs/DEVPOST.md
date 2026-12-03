@@ -14,7 +14,7 @@ GhostBand turns a song into a band you can join. You upload a recording; it sepa
 - **Learn:** the current and next chord, the keys to press, and per-chord feedback. The band never stops.
 - **Adaptive:** every chord change is a checkpoint. Play it in time and nothing interrupts you. Miss it, and 200 ms after the change the band fades out, rewinds to the exact change and waits: *"Your band is waiting for you."* Play the right chord and the band comes back in by itself, on the downbeat.
 
-A built-in demo song, generated entirely by code, works in the browser with no install.
+Practice tools: loop a phrase, falling notes that land on the keys at each change, a relaxed matching mode, and a choice of grand or electric piano. A built-in demo song, generated entirely by code, works in the browser with no install.
 
 ## How we built it
 GhostBand stitches together five technologies that don't normally share a body:
@@ -41,7 +41,7 @@ The waiting moment works every time, and an end-to-end browser test proves it on
 Separating "what time is it" (the audio clock) from "what should happen" (a pure reducer) made the hardest part of the product the easiest to test.
 
 ## What's next
-Sevenths and suspended chords, tempo following for rubato songs, a loop-a-section practice tool, falling-note guidance, and a hosted backend so uploads work without an install.
+Slowing a song down without changing its pitch (a time-stretch on every stem), sevenths and suspended chords, tempo following for rubato songs, and a hosted backend so uploads work without an install.
 
 ---
 
@@ -52,8 +52,8 @@ The entire project was built in **Kiro CLI 3.8.1**, mostly unattended, from a wr
 
 - **Steering** (`.kiro/steering/`): `product.md` (the hero moment and a "nothing fake" rule), `tech.md` (stack and Windows-specific commands) and `structure.md` are always included. `realtime-rules.md` uses a `fileMatch` on the engine and MIDI folders, so the nine real-time rules (one audio clock, fresh source nodes, no React in timing paths, pure reducers…) are in context exactly when that code is edited. We saw Kiro inject it the moment work moved into `frontend/src/engine/`.
 - **Specs** (`.kiro/specs/`): five slices (demo-session, audio-midi-core, adaptive-engine, analysis-pipeline, studio-ux) with EARS acceptance criteria, design docs with correctness properties, and task lists where every checked task names the test that covers it.
-- **Custom agent** (`.kiro/agents/engine-reviewer.md`): a read-only reviewer loaded with the real-time rules. It found four real bugs: a click on dispose during a fade, a stuck synth note, stuck keys while Cmd is held, and an end-of-song detection that could leave the transport playing forever. Each fix got a regression test.
+- **Custom agent** (`.kiro/agents/engine-reviewer.md`): a read-only reviewer loaded with the real-time rules. Over three runs it found thirteen real bugs (all fixed), among them a click on dispose during a fade, stuck notes, an end-of-song detection that could leave the transport playing forever, and a practice loop that could leave the band silent while the state machine thought it was playing. It also noticed that one of our property tests had quietly become vacuous. Each fix got a regression test.
 - **Sub-agents in parallel:** the backend pipeline and the real-time frontend core were built at the same time by two sub-agents against interface files written first; later a spec writer and a design critic ran side by side. The critic sampled pixel colours from screenshots and found, for example, target piano keys at 1.3:1 contrast in the hero frame.
 - **Property-based testing:** fast-check on the matcher and state machine (octave/inversion invariance, never resume without a correct chord or a skip, one pause per checkpoint, resume exactly at the checkpoint) and Hypothesis on the analysis (segments ordered and label-consistent, tempo from jittered beats, which reproduced a real drift bug).
 - **Hooks** (`.kiro/hooks/`): per-save engine tests and lint/type checks, and a `Stop` hook running `npm run verify` so a turn can't end on a red build.
-- **One-command proof:** `npm run verify` runs lint, types, unit and property tests on both sides, a hosted-build check and the Playwright suite, including the hero-moment test.
+- **One-command proof:** `npm run verify` runs lint, types, unit and property tests on both sides, a hosted-build check and the Playwright suite, including the hero-moment test. GitHub Actions runs the same command on every push.

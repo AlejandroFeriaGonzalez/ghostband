@@ -51,3 +51,6 @@ Landing page checkbox "Six stems (experimental)" sends `model=htdemucs_6s`. Ran 
 
 ## Cut: playback speed (M6)
 Changing `AudioBufferSourceNode.playbackRate` also changes pitch (at 0.75x a song drops about 5 semitones), so the chords the player hears would no longer match the chords the matcher expects. Doing it properly needs a time-stretch (phase vocoder or WSOLA) applied to every stem, which is a new DSP component in the playback path of the hero moment. Rejected for risk; Adaptive Mode already gives the player all the time they need at each change. Next on the optional list (loop a section) was done instead.
+
+## Practice loop, falling notes, electric piano (M6)
+Built in the brief's optional order after the playback-speed cut. The loop lives in the pure reducer (`setLoop`; a wrap is a new pass that re-arms the loop's checkpoints and restarts the band at the loop start with a 15 ms fade). The Loop button takes the four chords from the one under the playhead, starting one beat early so the first chord's window is open at the wrap. Falling notes are drawn on a canvas from the audio clock (display only). The second sound is an FM electric piano (Tone.js, no samples). Known minor issue left: swapping instruments disposes the old one immediately, which can cut its release tail.

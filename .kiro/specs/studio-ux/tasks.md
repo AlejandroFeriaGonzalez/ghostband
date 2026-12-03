@@ -104,8 +104,8 @@
   - [ ] 9.2 GitHub Actions workflow publishing the static build to GitHub Pages with a configurable base path
     - .github/workflows/pages.yml exists (`workflow_dispatch` only, inputs `base_path` default `/ghostband/` and `api_base_url`). It has never been run, so publishing is unverified. The same sub-path production build is checked locally by scripts/check-build.mjs inside `npm run verify`
     - _Requirements: 9.3_
-  - [ ]* 9.3 CI workflow running `npm run verify` (brief §10 optional list)
-    - .github/workflows/ci.yml exists (push to main, pull requests, manual; runs `npm run verify` on ubuntu-latest with CPU PyTorch). Not confirmed to have run green on GitHub; only `npm run verify` itself has been run, locally on Windows
+  - [x]* 9.3 CI workflow running `npm run verify` (brief §10 optional list)
+    - .github/workflows/ci.yml exists (push to main, pull requests, manual; runs `npm run verify` on ubuntu-latest with CPU PyTorch). Ran green on GitHub Actions: run 47007001089 (commit c7d1d11, 2 min 10 s, ubuntu-latest, CPU PyTorch), checked with `gh run list`
     - _Requirements: 9.1_
 
 - [ ] 10. Uploads in the studio

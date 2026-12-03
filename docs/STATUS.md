@@ -1,39 +1,52 @@
 # Status
 
-**Last update:** 3 Dec 2026, 01:35 UTC · **Milestone:** M6 (polish) in progress; M0–M5 done (`hero-ready`, `pipeline-ready` tagged) · **Code freeze:** 4 Dec 12:00 UTC
+## Final report (3 Dec 2026, 01:30 UTC)
 
-## Resume here
-1. Read this file, then `.kiro/specs/*/tasks.md` for open `[ ]` tasks.
-2. `npm.cmd run verify` must be green before any commit.
-3. Next steps (in order): optional features from brief §10 (decision log below), final screenshot pass, final report at the top of this file, tag `submission-ready`.
+All milestones M0–M7 are done, about 34 hours before the code freeze (4 Dec 12:00 UTC). `npm run verify` is green locally and on GitHub Actions (runs 47007001089 and 47011243239). Tags: `hero-ready` (ce81493), `pipeline-ready` (9b2b508), `submission-ready` (this commit).
 
-## Verified, and by which test
+### What works, and which test proves it
 | Feature | Proof |
 |---|---|
-| Hero moment: band waits at a missed change, position holds, wrong chord keeps waiting, right chord resumes from the checkpoint | `frontend/e2e/hero.spec.ts` "Adaptive: the band waits for the right chord…" |
+| **Hero moment:** in Adaptive the band stops at a missed chord change, the position holds, a wrong chord keeps it waiting, the right chord resumes from the checkpoint | `frontend/e2e/hero.spec.ts` "Adaptive: the band waits for the right chord and resumes from the checkpoint" |
 | Playing in time never stops the band; skip works | `hero.spec.ts` "playing in time never stops the band; skip always works" |
-| MIDI disconnect while waiting: keeps waiting, hint shown, on-screen keys work | `hero.spec.ts` "MIDI disconnect while waiting…" |
-| Matcher and state machine invariants | `frontend/src/engine/adaptive/*.test.ts` (fast-check P1–P10 + edge cases from brief §6) |
-| Jam: play / pause / seek / mute; ghost track default | `frontend/e2e/smoke.spec.ts` "studio in Jam…" |
-| Learn feedback without pausing | `smoke.spec.ts` "Learn: guidance and per-chord feedback…" |
-| End of song and restart | `smoke.spec.ts` "end of song…" |
-| Landing + honest no-backend note | `smoke.spec.ts` "landing…" |
-| Audio engine sync (same `when`/offset, fresh nodes, ramps), mixing, MIDI parsing, keyboard, note bus | `frontend/src/engine/audio/*.test.ts`, `src/services/**/*.test.ts` |
-| Demo session: aligned stems, manifest, payload < 15 MB | `backend/tests/test_demo_manifest.py`, `frontend/src/manifest/validate.test.ts` |
-| Analysis post-processing, tempo, key; API validation and happy path | `backend/tests/test_analysis.py` (Hypothesis), `test_api.py` |
-| Real Demucs separation | `backend/tests/test_separation_slow.py` (`uv run pytest -m slow`) |
-| Real upload → separation → analysis → studio through the UI | `frontend/e2e/pipeline.spec.ts` (manual: needs backend), passed 3 Dec ~00:20 UTC |
-| Hosted static build under `/ghostband/`, no test handle shipped | `scripts/check-build.mjs` (in verify) + `frontend/e2e/hosted.spec.ts` (manual), passed 3 Dec ~01:00 UTC |
-| Pipeline accuracy vs ground truth | `scripts/measure_pipeline.py` → `docs/measurements/pipeline.md` (98.8 % chords) |
+| MIDI disconnect while waiting: still waiting, hint shown, on-screen keys still work | `hero.spec.ts` "MIDI disconnect while waiting…" |
+| Matcher and state machine: rules and edge cases from brief §6, invariants over random event sequences | `frontend/src/engine/adaptive/*.test.ts` (fast-check P1–P10, practice loop edge cases) |
+| Jam play/pause/seek/mute, Learn feedback without pausing, end of song, loop, electric piano, timeline seek, shortcuts, ghost track UI, relaxed matching | `frontend/e2e/smoke.spec.ts`, `frontend/e2e/studio.spec.ts` |
+| Audio engine sync (one `when`/offset, fresh nodes, ramps), mixing, ghost gain, the player's piano is untouched by band pauses | `frontend/src/engine/audio/*.test.ts`, `src/engine/conductor.test.ts` |
+| MIDI parsing (velocity 0 = note-off, all channels), hot-plug, keyboard input, note bus | `frontend/src/services/**/*.test.ts` (with a simulated MIDI device) |
+| Demo session: 79.6 s, 84 BPM, A minor, 4 sample-aligned FLAC stems, 14.29 MB | `backend/tests/test_demo_manifest.py`, `frontend/src/manifest/validate.test.ts` |
+| Backend: validation, caching, stages, 409s, one-at-a-time worker, analysis properties and warnings | `backend/tests/test_api.py`, `test_analysis.py` (Hypothesis) |
+| Real pipeline accuracy ≥ 85 % on the demo mix (measured 98.82 %) | `backend/tests/test_chord_accuracy_slow.py` (`uv run pytest -m slow`) |
+| Upload → Demucs → analysis → studio through the UI | `frontend/e2e/pipeline.spec.ts` (manual, needs the backend; passed 3 Dec ~00:20 UTC) |
+| Hosted static build under `/ghostband/`, no backend, no test handle shipped | `scripts/check-build.mjs` (in verify) + `frontend/e2e/hosted.spec.ts` (manual; passed) |
 
-Test counts at this update: frontend 112 unit/property tests, 7 e2e in verify (+3 manual specs); backend 41 fast tests + 1 slow.
+### Measured numbers
+Chord accuracy 98.8 % on separated stems (100 % with true beats); tempo 84.0 BPM (truth 84.0); key A minor; stem correlation drums 0.992, bass 0.972, other ↔ keys + lead 0.969; 0-sample alignment lag; htdemucs 30x realtime on the RTX 4050 (2.64 s for 79.6 s), 1.9x on the CPU; htdemucs_6s 12.4x; 45 s upload processed in 18.4 s cold, 5.4 s warm; 122.3 MB of decoded stems in the browser for the demo. Sources: `docs/measurements/pipeline.md`, README "Measured results".
+
+### What was cut
+- **Playback speed**: changing the rate changes pitch and would break chord matching; a time-stretch was out of scope (`docs/DECISIONS.md`).
+- **MCP server**: writing `.kiro/settings/mcp.json` was blocked by a Kiro permission rule, so Playwright was used directly. Config to add is in the checklist.
+- Nothing from the must-ship list was cut.
+
+### What you must check by hand (details in `docs/HUMAN_CHECKLIST.md`)
+1. Listen to the demo mix (the agent can't hear).
+2. Arturia MiniLab 3 test, including unplugging it while the band waits.
+3. `/hooks` and `/config` in a resumed Kiro session to confirm the hooks load.
+4. Save the Kiro session archive, enable GitHub Pages and run the deploy workflow, make the repo public, record the video, submit on Devpost.
+
+### Riskiest thing to look at first
+**The real Web MIDI adapter on real hardware.** Everything else in the hero path is covered by automated tests, but MIDI is only tested against a simulated device and through injected notes. Headless Chromium denies MIDI access, so no automated run has ever seen a physical keyboard. Do checklist step 2 before recording the video. If notes don't arrive, check the header chip and Settings → MIDI keyboard; the computer keyboard and on-screen keys feed the same path as a fallback.
+
+Second: the demo mix's musical quality has never been heard by a person.
+
+---
+
+## Resume here (for a later session)
+1. Read this file, then `.kiro/specs/*/tasks.md` for open `[ ]` tasks (all remaining ones are manual, hardware, Docker or screenshot-only).
+2. `npm.cmd run verify` must be green before any commit. After the freeze, only fix bugs.
 
 ## Hand checks
-- Not yet: physical MiniLab 3, listening test of the demo mix (see `docs/HUMAN_CHECKLIST.md`).
+- None done yet. Record results of the checklist here.
 
-## Cut or deferred
-- **Playback speed**: see `docs/DECISIONS.md` (it would shift pitch or need a new time-stretch DSP component).
-- MCP server config: blocked by a Kiro permission rule; Playwright used directly.
-
-## Measured numbers
-See `README.md` "Measured results" and `docs/measurements/pipeline.md`.
+## Test counts
+Frontend 121 unit/property tests, 13 Playwright e2e in verify (+3 manual specs: pipeline, hosted, screenshots). Backend 48 fast tests + 2 slow.

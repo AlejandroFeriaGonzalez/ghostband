@@ -10,6 +10,9 @@
   - [ ] 1.3 Mode cards, drag and drop, client-side file type and size errors, connected-backend summary
     - Code exists (`Landing.tsx` mode cards, `onDrop`, `accept()`, `BackendNote`); no test asserts them. The connected state is only exercised by the opt-in pipeline.spec.ts, which was skipped
     - _Requirements: 1.1, 1.2, 1.4, 1.5_
+  - [ ] 1.4 Six-stem opt-in checkbox ("Six stems (experimental)") that uploads with `model=htdemucs_6s`
+    - Code exists (`Landing.tsx` `sixStems` checkbox, shown only when a backend is reachable). No frontend test: the test build has no backend, so the checkbox never renders there, and pipeline.spec.ts does not use it. The backend side is covered by test_api.py `test_upload_to_ready_manifest` (six-stem manifest through the test double), and the model was run for real by hand (analysis-pipeline task 4.5)
+    - _Requirements: 1.6_
 
 - [ ] 2. Processing page (`ui/Processing.tsx`)
   - [ ] 2.1 Real stages from the backend, upload percentage from measured bytes, indeterminate bars with elapsed seconds, measured stage durations
@@ -29,31 +32,31 @@
   - [ ] 3.3 Waveforms on canvas from peaks, chord lane, ruler, playhead; solo and volume through the UI
     - Code exists (`Tracks.tsx`). Verified only by screenshot review of docs/screenshots/studio-*.png; solo and volume through the UI are untested (the engine side is unit-tested in audio-midi-core)
     - _Requirements: 3.3_
-  - [ ] 3.4 Click on the timeline to seek
-    - Code exists (`onSeek`); e2e seeks through `window.__ghostband.seek`, never by clicking, so this is untested
+  - [x] 3.4 Click on the timeline to seek
+    - Covered by studio.spec.ts 'timeline: clicking the middle of a waveform seeks to the middle of the song' (real mouse click at 50% and 25% of the drums `.wave` while paused; `window.__ghostband.state().position` lands within 1.5 s of duration/2 and duration/4, and playback does not start)
     - _Requirements: 3.4_
   - [ ] 3.5 Chord strip with previous, current, next, outcomes and "uncertain"
     - Code exists (`ChordStrip.tsx`). Verified only by screenshot review; no test asserts the strip's classes or tags
     - _Requirements: 3.5_
   - [x] 3.6 Status bar running accuracy
-    - Covered by smoke.spec.ts 'Learn: guidance and per-chord feedback without ever pausing the band' (`accuracy` contains "% on time")
+    - Covered by smoke.spec.ts 'Learn: guidance and per-chord feedback without ever pausing the band' (`accuracy` contains "chords landed")
     - _Requirements: 5.4_
   - [ ] 3.7 Status bar instrument name ("(synth)" for the fallback) and current chord
     - Code exists (`StatusBar`); verified only by screenshot review
     - _Requirements: 3.6_
-  - [ ] 3.8 Keyboard shortcuts (Space, right arrow, 1 2 3)
-    - Code exists (`useStudioShortcuts`); no test
+  - [x] 3.8 Keyboard shortcuts (Space, right arrow, 1 2 3)
+    - Covered by studio.spec.ts 'keyboard shortcuts: Space plays and pauses, 1 2 3 switch modes, right arrow skips while waiting' (Space -> `PLAYING` then `PAUSED`; Digit2 / Digit1 / Digit3 -> learn / jam / adaptive; in Adaptive from 0, Space waits for the first chord and ArrowRight skips it, outcome `skipped`). That shortcuts are ignored in form fields is not tested
     - _Requirements: 3.7_
   - [ ] 3.9 Stem load error with Retry
     - Code exists; no test
     - _Requirements: 3.8_
 
-- [ ] 4. Ghost track
+- [x] 4. Ghost track
   - [x] 4.1 Default ghost is the keys stem in the demo, labelled "your part"
-    - Covered by smoke.spec.ts 'studio in Jam: ...' (`strip-keys` contains "your part") and, for uploads, pipeline.spec.ts (`strip-other`, opt-in, skipped in this run)
+    - Covered by smoke.spec.ts 'studio in Jam: ...' (`strip-keys` contains "your part") and, for uploads, pipeline.spec.ts (`strip-other`, opt-in, run by hand)
     - _Requirements: 4.1, 4.2_
-  - [ ] 4.2 Ghost guide slider at 0 by default, gain = guide × volume, "Play this" / "Return", translucent drawing
-    - Code exists (`Conductor.setGhost`, `setGhostGuide`, `applyMix`; `.is-ghost` styles). No test checks the ghost gain or the part switch; translucency verified only by screenshot review
+  - [x] 4.2 Ghost guide slider at 0 by default, gain = guide × volume, "Play this" / "Return", translucent drawing
+    - UI state covered by studio.spec.ts 'ghost track: keys is your part with the guide at 0; "I'll play this" moves it to bass; "Give back" clears it' (slider `ghost-guide` starts at 0 on keys and moves; `part-bass` moves "your part" and the guide slider to bass; pressing it again clears the ghost). The e2e test cannot read audio gain from the DOM, so it asserts UI state only; the gain rule is covered by conductor.test.ts 'the ghost stem plays at guide x volume (silent by default); mute still applies; giving it back restores it' (track gains on a fake `AudioContext`). The buttons read "I'll play this" / "Give back". Translucent drawing is verified only by screenshot review
     - _Requirements: 4.2, 4.3, 4.4_
 
 - [ ] 5. Guidance in Learn and Adaptive
@@ -77,7 +80,7 @@
 
 - [ ] 7. Settings panel
   - [ ] 7.1 MIDI state and device picker, relaxed matching, latency mode with reported latencies, decoded size, piano volume, keyboard help
-    - Code exists (`SettingsPanel`). Verified only by screenshot review of docs/screenshots/studio-settings.png (headless Chromium shows "MIDI blocked", so the device picker is never rendered in tests); no test exercises the controls
+    - Code exists (`SettingsPanel`). The relaxed-matching checkbox is exercised by studio.spec.ts 'relaxed matching: ...' and the instrument select by smoke.spec.ts 'settings: switch to the electric piano ...'. The rest (MIDI state and device picker, latency mode, reported latencies, decoded size, piano volume, keyboard help) is verified only by screenshot review of docs/screenshots/studio-settings.png (headless Chromium shows "MIDI blocked", so the device picker never renders in tests)
     - _Requirements: 7.1, 7.2, 7.3_
 
 - [ ] 8. Visual design
@@ -88,7 +91,7 @@
     - Code exists (`@media (prefers-reduced-motion: reduce)` in styles.css); no test emulates reduced motion
     - _Requirements: 8.3_
   - [x] 8.3 No console errors on the tested screens
-    - Covered by every test in smoke.spec.ts and hero.spec.ts (`expect(errors).toEqual([])`)
+    - Covered by every test in smoke.spec.ts, hero.spec.ts and studio.spec.ts (`expect(errors).toEqual([])`)
     - _Requirements: 8.4_
   - [ ] 8.4 Screenshot review at 1440×900 of landing, processing, each mode and the waiting state
     - screenshots.spec.ts exists (opt-in, `SCREENSHOTS=1`) and docs/screenshots/ holds images from an earlier run. It was skipped in the run for this spec (it overwrites docs/screenshots), and the review itself is a manual judgement
@@ -99,10 +102,10 @@
     - Covered by the Playwright suite, which runs against `vite build --mode test` with no backend configured: smoke.spec.ts (all four tests) and hero.spec.ts (all three tests). The production-mode build and a non-root `GHOSTBAND_BASE` are not tested
     - _Requirements: 9.1, 9.2_
   - [ ] 9.2 GitHub Actions workflow publishing the static build to GitHub Pages with a configurable base path
-    - Not created (no `.github/` folder)
+    - .github/workflows/pages.yml exists (`workflow_dispatch` only, inputs `base_path` default `/ghostband/` and `api_base_url`). It has never been run, so publishing is unverified. The same sub-path production build is checked locally by scripts/check-build.mjs inside `npm run verify`
     - _Requirements: 9.3_
   - [ ]* 9.3 CI workflow running `npm run verify` (brief §10 optional list)
-    - Not created
+    - .github/workflows/ci.yml exists (push to main, pull requests, manual; runs `npm run verify` on ubuntu-latest with CPU PyTorch). Not confirmed to have run green on GitHub; only `npm run verify` itself has been run, locally on Windows
     - _Requirements: 9.1_
 
 - [ ] 10. Uploads in the studio
@@ -112,11 +115,11 @@
 
 - [ ]* 11. Optional practice features (brief §10, after `pipeline-ready`)
   - [ ]* 11.1 Playback speed
-    - Not built
+    - Cut, not built: `playbackRate` also shifts pitch, so the heard chords would stop matching the expected ones, and a proper time-stretch is a new DSP stage in the hero moment's playback path (docs/DECISIONS.md "Cut: playback speed (M6)")
     - _Requirements: 3.2_
-  - [ ]* 11.2 Loop a section
-    - Not built
-    - _Requirements: 3.3_
+  - [x]* 11.2 Loop a section
+    - Built: `LoopButton` in src/ui/studio/Transport.tsx (loops from one beat before the current chord through four chords) over the reducer's `setLoop`. Covered by reducer.test.ts 'practice loop' tests ('wraps to the loop start without stopping, re-arms its checkpoints, and never waits at the loop end', 'clearing the loop lets the song continue') and smoke.spec.ts 'loop a phrase: playback wraps back to the loop start and keeps playing'. The button label and timeline highlight are not asserted by a test
+    - _Requirements: 11.1, 11.2, 11.3_
   - [ ]* 11.3 Falling notes view
-    - Not built
+    - Built (src/ui/studio/FallingNotes.tsx, shown in Learn and Adaptive). Verified only by screenshot review of docs/screenshots/studio-learn.png (target-chord blocks above the piano); no test asserts it
     - _Requirements: 5.1_

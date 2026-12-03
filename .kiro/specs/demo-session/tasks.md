@@ -22,18 +22,18 @@
     - Covered by test_demo_manifest.py `test_stems_are_sample_aligned_flac` (checks the peak count per stem)
     - _Requirements: 3.5_
 
-- [ ] 3. Shared manifest schema
+- [x] 3. Shared manifest schema
   - [x] 3.1 Backend `SessionManifest` model with chord-consistency and ordering validators
     - Covered by test_demo_manifest.py `test_manifest_validates_and_meets_brief` and test_api.py `test_upload_to_ready_manifest`
     - _Requirements: 4.1, 4.2, 4.3_
   - [x] 3.2 Frontend `types.ts` and `validateManifest`, called by `loadDemoSession` and `sessionFromStatus`
     - Valid path covered indirectly by every Playwright test that opens `#/demo`, e.g. smoke.spec.ts 'studio in Jam: play advances the clock, pause freezes it, seek moves it, mute toggles'
     - _Requirements: 4.4_
-  - [ ] 3.3 Unit tests for `validateManifest` rejection paths (overlap, wrong pitch classes, non-increasing beats, duplicate stem ids)
-    - Not written. The frontend rejection paths are untested
+  - [x] 3.3 Unit tests for `validateManifest` rejection paths (overlap, wrong pitch classes, non-increasing beats, duplicate stem ids)
+    - Covered by validate.test.ts 'accepts the generated demo session', 'rejects chords whose pitch classes do not match the label', 'rejects overlapping chord segments and non-increasing beats', 'rejects a "no chord" segment that carries pitch classes, duplicate stems and a wrong schema', 'rejects non-objects'
     - _Requirements: 4.2, 4.3_
-  - [ ] 3.4 Write `demo/README.md` explaining the manifest format and how to drop in stems exported from FL Studio
-    - The file does not exist yet (brief §5)
+  - [x] 3.4 Write `demo/README.md` explaining the manifest format and how to drop in stems exported from FL Studio
+    - demo/README.md exists with "Manifest format" and "Dropping in your own stems (e.g. exported from FL Studio)" sections (brief §5; a document, checked by reading it, not by a test)
     - _Requirements: 4.5_
 
 - [ ] 4. Demo in the app

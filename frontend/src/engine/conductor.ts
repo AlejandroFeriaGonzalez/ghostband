@@ -128,6 +128,7 @@ export class Conductor {
       const engine = new WebAudioEngine(ctx);
       this.engine = engine;
       const piano = createPiano(ctx);
+      piano.setVolume(this.instrumentVolume);
       this.piano = piano;
       this.cleanups.push(this.bus.subscribe((e) => this.onNote(e)));
       if (this.opts.attachInputs !== false) this.attachInputs();
@@ -140,7 +141,7 @@ export class Conductor {
       this.timer = setInterval(() => this.tick(), TICK_MS);
       this.update({
         load: { kind: 'ready' },
-        instrument: { name: piano.name, voice: piano.voice },
+        instrument: { name: this.piano?.name ?? piano.name, voice: this.piano?.voice ?? piano.voice },
         latency: reportLatency(ctx),
         decodedMB: Math.round(engine.decodedBytes() / 1e5) / 10,
       });
@@ -363,7 +364,8 @@ export class Conductor {
     // (isPlaying turns false at the end, which would make the end easy to miss).
     this.dispatch({ type: 'tick', position: pos, at: now() });
     const s = this.adaptive.status;
-    if ((s === 'PLAYING' || s === 'RESUMING') && e.isRunning && e.duration > 0 && pos >= e.duration - END_EPS) {
+    const after = e.getCurrentTime(); // the tick may have restarted the band (loop wrap)
+    if ((s === 'PLAYING' || s === 'RESUMING') && e.isRunning && e.duration > 0 && after >= e.duration - END_EPS) {
       this.dispatch({ type: 'ended', at: now() });
     }
   }

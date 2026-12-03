@@ -116,27 +116,32 @@
     - Covered by reducer.test.ts 'end of song completes; play again restarts from the top', 'note-on with velocity 0 is a note-off'
     - _Requirements: 7.9, 7.10_
 
-- [ ] 7. Conductor and test handle (`engine/conductor.ts`, `ui/debugHandle.ts`)
+- [x] 7. Conductor and test handle (`engine/conductor.ts`, `ui/debugHandle.ts`)
   - [x] 7.1 10 ms tick from the audio clock, effects applied to the band engine, end-of-song detection
-    - Covered by hero.spec.ts 'Adaptive: the band waits for the right chord and resumes from the checkpoint' and smoke.spec.ts 'end of song: playback completes, and play again restarts from the top'. No unit test of the conductor itself
+    - Covered by hero.spec.ts 'Adaptive: the band waits for the right chord and resumes from the checkpoint' and smoke.spec.ts 'end of song: playback completes, and play again restarts from the top'; the tick and pause wiring also by conductor.test.ts 'band pauses go to the band bus only; notes still reach the piano, which sits on its own output'
     - _Requirements: 8.1, 8.3_
-  - [ ] 7.2 Notes reach the piano before the reducer, so the player sounds while the band waits
-    - Code: `Conductor.onNote` calls `piano.noteOn` before `dispatch`. No automated test checks that the piano sounds during a wait; verified by ear only
+  - [x] 7.2 Notes reach the piano before the reducer, so the player sounds while the band waits
+    - Covered structurally by conductor.test.ts 'band pauses go to the band bus only; notes still reach the piano, which sits on its own output' (real reducer and real `WebAudioEngine` on a fake `AudioContext`, piano replaced by a recorder): after a missed change the band bus ramps to 0 and every source stops, the pause makes no call on the piano, and notes played while `WAITING_FOR_CHORD` reach `piano.noteOn`/`noteOff` at once. The test cannot hear the output; that the piano is audible during a wait is still checked by ear only
     - _Requirements: 8.2_
   - [x] 7.3 `window.__ghostband` in dev and test builds
     - Used by every e2e test (helpers.ts `gb()`), so its presence in the test build is covered
     - _Requirements: 8.4_
-  - [ ] 7.4 Verify `window.__ghostband` is absent from the production build
-    - Code: `installDebugHandle` returns early when `PROD && MODE === 'production'`. No test builds in production mode and checks for the handle
+  - [x] 7.4 Verify `window.__ghostband` is absent from the production build
+    - Covered by scripts/check-build.mjs check 'window.__ghostband is not in the production bundle' (builds the production site under `/ghostband/` and searches every JS asset), which runs inside `npm run verify` as "frontend: hosted build check"
     - _Requirements: 8.4_
   - [x] 7.5 Hero e2e: wait at the change, hold position, keep waiting on a wrong chord, resume from the checkpoint on the right chord
     - Covered by hero.spec.ts 'Adaptive: the band waits for the right chord and resumes from the checkpoint' (passed in the Playwright run for this spec)
     - _Requirements: 8.5, 3.2, 3.3, 3.4, 3.7_
 
-- [ ] 8. Relaxed-matching toggle (brief §10 optional item, built)
+- [x] 8. Relaxed-matching toggle (brief §10 optional item, built)
   - [x] 8.1 Relaxed matcher option: root plus third is enough
     - Covered by matcher.test.ts 'relaxed mode accepts root + third'
     - _Requirements: 1.7_
-  - [ ] 8.2 Test the `setRelaxed` reducer event and the settings checkbox (`data-testid="relaxed"`)
-    - Code exists (`reduce` case `setRelaxed`, `SettingsPanel` checkbox). No test covers the wiring
+  - [x] 8.2 Test the `setRelaxed` reducer event and the settings checkbox (`data-testid="relaxed"`)
+    - Covered by reducer.test.ts 'setRelaxed only changes the matcher config and emits no effects', 'strict: root + third keeps the band waiting; relaxed: root + third resumes it', 'turning relaxed on while waiting with root + third held is picked up on the next tick; turning it off again is strict', and studio.spec.ts 'relaxed matching: with the setting on, root + third of Am is enough for the band to come in' (checks the box in Settings, Adaptive + play, injects A and C only, the status leaves `WAITING_FOR_CHORD`)
     - _Requirements: 1.7_
+
+- [x] 9. Practice loop (brief §10 optional item, built)
+  - [x] 9.1 `setLoop`: wrap to the loop start without stopping, re-arm the loop's checkpoints, never wait at the loop end; clearing the loop lets the song continue
+    - Covered by reducer.test.ts 'wraps to the loop start without stopping, re-arms its checkpoints, and never waits at the loop end', 'clearing the loop lets the song continue'; in the running app by smoke.spec.ts 'loop a phrase: playback wraps back to the loop start and keeps playing'
+    - _Requirements: 9.1, 9.2, 9.3, 9.4_

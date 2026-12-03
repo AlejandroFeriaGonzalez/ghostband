@@ -100,6 +100,7 @@ This spec covers the real-time sound and input layer (brief §7): the synchronis
 4. WHEN a held key is struck again, THE Instrument SHALL release the previous strike before the new one.
 5. WHEN `releaseAll` is called, THE Instrument SHALL release every sounding voice, including each synth note individually.
 6. THE Instrument SHALL run on the shared context with its own output bus, so that pausing the band bus never silences it.
+7. WHERE the player chooses the electric piano in Settings, THE System SHALL release the current instrument's notes, switch to an FM electric-piano voice on the same shared context and own bus, and show "Electric piano" as the instrument name; WHEN the player switches back, THE System SHALL load the grand piano again.
 
 ### Requirement 8: Web MIDI input
 

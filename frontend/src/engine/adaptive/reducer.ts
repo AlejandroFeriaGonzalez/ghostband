@@ -131,6 +131,8 @@ export interface Step {
 }
 
 const EPS = 0.02;
+/** Loop wraps cross-fade quickly so the phrase stays in time. */
+const SHORT_FADE_SEC = 0.015;
 const RECENT_MAX = 32;
 
 const ZERO_STATS: Stats = { onTime: 0, afterWait: 0, skipped: 0, incomplete: 0, wrong: 0, missed: 0 };
@@ -271,6 +273,8 @@ function advance(s: Draft, fx: AdaptiveEffect[]) {
     const k = s.cpIndex;
     const cp = s.checkpoints[k];
     if (!cp) return;
+    // A checkpoint at (or right at) the loop end belongs to the next pass's continuation, not this one.
+    if (s.loop && s.position < s.loop.end && cp.time >= s.loop.end - EPS) return;
     if (s.windowOpenedAt === null) {
       if (s.position < cp.windowStart) return;
       s.windowOpenedAt = s.now;
@@ -295,13 +299,17 @@ function advance(s: Draft, fx: AdaptiveEffect[]) {
   }
 }
 
-/** Loop wrap: jump back without stopping, re-arm the loop's checkpoints and drop evidence. */
+/**
+ * Loop wrap: restart the band at the loop start (playBand also works after the transport reached the
+ * song end), re-arm the loop's checkpoints and drop evidence. A wrap is a new pass.
+ */
 function wrapLoop(s: Draft, fx: AdaptiveEffect[], start: number) {
   rearmFrom(s, start);
   clearActive(s);
+  s.status = 'PLAYING';
   s.position = start;
   s.cpIndex = indexFrom(s, start);
-  fx.push({ type: 'seekBand', to: start });
+  fx.push({ type: 'playBand', from: start, fadeInSec: SHORT_FADE_SEC });
   const cp = s.checkpoints[s.cpIndex];
   if (guided(s) && cp && start >= cp.windowStart - EPS) s.windowOpenedAt = s.now;
 }
@@ -466,7 +474,9 @@ export function reduce(state: AdaptiveState, event: AdaptiveEvent): Step {
 
     case 'setLoop': {
       const l = event.loop;
-      s.loop = l && l.end - l.start > 0.25 ? { start: Math.max(0, l.start), end: Math.min(l.end, s.duration || l.end) } : null;
+      const start = l ? Math.max(0, l.start) : 0;
+      const end = l ? Math.min(l.end, s.duration || l.end) : 0;
+      s.loop = l && end - start > 0.25 ? { start, end } : null;
       break;
     }
 
@@ -477,8 +487,10 @@ export function reduce(state: AdaptiveState, event: AdaptiveEvent): Step {
 
     case 'tick': {
       if (s.status === 'PLAYING' || s.status === 'RESUMING') {
+        const prev = s.position;
         s.position = event.position;
-        if (s.loop && s.position >= s.loop.end) {
+        // Wrap only when playback crosses the loop end (a seek past it leaves the loop alone).
+        if (s.loop && prev < s.loop.end && s.position >= s.loop.end - 1e-6) {
           wrapLoop(s, fx, s.loop.start);
           break;
         }
@@ -501,6 +513,10 @@ export function reduce(state: AdaptiveState, event: AdaptiveEvent): Step {
     }
 
     case 'ended': {
+      if (isRunning(s) && s.loop && s.position <= s.loop.end + EPS && s.loop.end >= s.duration - EPS) {
+        wrapLoop(s, fx, s.loop.start); // a loop that ends at the song end wraps instead of completing
+        break;
+      }
       if (isRunning(s)) {
         if (s.mode === 'learn' && s.windowOpenedAt !== null && s.checkpoints[s.cpIndex]) {
           const k = s.cpIndex;

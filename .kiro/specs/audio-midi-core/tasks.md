@@ -18,7 +18,7 @@
     - Covered by transport.test.ts 'gains are always within [0, 1]'
     - _Requirements: 4.4_
 
-- [ ] 2. `WebAudioEngine` (band engine)
+- [x] 2. `WebAudioEngine` (band engine)
   - [x] 2.1 Per-track gains on a band bus; fresh sources with one `when` and one `offset` on every start; never restart a node
     - Covered by engine.test.ts 'loads tracks into per-track gains on a band bus', 'starts every source with the same when and offset, then follows the context clock', 'resume creates fresh nodes and never restarts old ones'
     - _Requirements: 1.1, 1.2, 1.3_
@@ -38,8 +38,8 @@
   - [x] 2.6 Specific load errors for fetch failures and mismatched stems
     - Covered by engine.test.ts 'rejects stems of different length with a specific error', 'reports fetch failures with the track id'
     - _Requirements: 5.1, 5.3_
-  - [ ] 2.7 Unit tests for the `decode` error path and for `decodedBytes()`
-    - Code exists; not tested. The 122.3 MB decoded-size figure in docs/DECISIONS.md was measured in headless Chromium, not asserted by a test
+  - [x] 2.7 Unit tests for the `decode` error path and for `decodedBytes()`
+    - Covered by engine.test.ts 'reports decode failures with the track id and the decoder message, and loads nothing' (a downloaded but undecodable stem gives `TrackLoadError` code `decode`, track id and "EncodingError"; duration and `decodedBytes()` stay 0 and play starts nothing) and 'decodedBytes() sums length x channels x 4 bytes (float32) over the loaded tracks' (stereo + mono, reload, dispose). The 122.3 MB figure in docs/DECISIONS.md is still a headless-Chromium measurement, not asserted by a test
     - _Requirements: 5.2, 5.4_
   - [x] 2.8 Real engine in Chromium: play advances, pause freezes, seek moves
     - Covered by smoke.spec.ts 'studio in Jam: play advances the clock, pause freezes it, seek moves it, mute toggles'
@@ -53,19 +53,19 @@
     - Covered by context.test.ts 'reports measured latencies and null when the browser gives none'
     - _Requirements: 6.3_
 
-- [ ] 4. Piano instrument
+- [x] 4. Piano instrument
   - [x] 4.1 Self-hosted Salamander subset with attribution; synth until loaded and on failure; `load()` always resolves
     - Covered by piano.test.ts 'builds the sample URL map for the downloaded files', 'plays the synth until samples load, then switches to the sampler', 'falls back to the synth when samples fail, and load() still resolves', 'synth piano never loads samples; setVolume ramps its own bus'
     - _Requirements: 7.1, 7.2_
   - [x] 4.2 Velocity curve, velocity 0 as note-off, re-strike damping, release of every voice
     - Covered by piano.test.ts 'maps velocity on a squared curve with a floor', 're-striking a held key damps the previous strike; velocity 0 is a note-off', 'releaseAll releases every voice', 'synth releaseAll releases each sounding note individually (PolySynth.releaseAll alone does not mark voices released)'
     - _Requirements: 7.3, 7.4, 7.5_
-  - [ ] 4.3 Verify the piano keeps sounding while the band is paused or waiting
-    - Code: the piano has its own bus (`createBus` in piano.ts) separate from the band bus. No automated test plays a note during a band pause and checks the output; checked by ear only
+  - [x] 4.3 Verify the piano keeps sounding while the band is paused or waiting
+    - Covered structurally, not audibly, by conductor.test.ts 'band pauses go to the band bus only; notes still reach the piano, which sits on its own output': one shared context; the band bus connects straight to the destination and the piano is created on the same context with the default destination, so it is not routed through the band bus; a band pause ramps only the band bus and makes no call on the piano; notes during `WAITING_FOR_CHORD` reach the piano. The piano's own bus (`createBus` in piano.ts) is exercised by piano.test.ts 'synth piano never loads samples; setVolume ramps its own bus'. Whether the piano is actually heard during a wait is checked by ear only
     - _Requirements: 7.6_
-  - [ ]* 4.4 Second instrument sound (brief §10 optional list)
-    - Not built
-    - _Requirements: 7.1_
+  - [x]* 4.4 Second instrument sound (brief §10 optional list)
+    - Built: `createElectricPiano` in src/engine/instrument/piano.ts (FM tine + bell voices, no samples) and the Settings "instrument-sound" select. Covered by smoke.spec.ts 'settings: switch to the electric piano and keep playing without errors' (status bar shows "Electric piano", notes play with no console errors, switching back loads the Salamander piano). The sound itself is judged by ear only
+    - _Requirements: 7.7_
 
 - [ ] 5. Web MIDI service
   - [x] 5.1 Pure message parsing: all channels, velocity 0 as note-off, ignore other messages
@@ -89,7 +89,7 @@
     - Only unit-tested with a fake `MIDIAccess`; never exercised against the browser's real `navigator.requestMIDIAccess` with a device
     - _Requirements: 8.10_
   - [ ] 5.7 Hardware test with a physical Arturia MiniLab 3
-    - Manual, human-only (docs/HUMAN_CHECKLIST.md item; that file does not exist yet)
+    - Manual, human-only (listed in docs/HUMAN_CHECKLIST.md); not done yet
     - _Requirements: 8.10_
 
 - [x] 6. Computer keyboard, on-screen keys and the note bus

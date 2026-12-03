@@ -158,7 +158,7 @@ describe('adaptive reducer (properties)', () => {
         let pauses = new Map<number, number>();
         for (const t of log) {
           // A new pass starts when the user seeks, stops or restarts from the end.
-          const loopWrap = t.event.type === 'tick' && t.effects.some((e) => e.type === 'seekBand');
+          const loopWrap = t.event.type === 'tick' && !!t.before.loop && t.before.position < t.before.loop.end && t.event.position >= t.before.loop.end - 1e-6;
           if (loopWrap || t.event.type === 'seek' || t.event.type === 'stop' || t.event.type === 'load' || (t.event.type === 'play' && t.before.status === 'COMPLETED')) pauses = new Map();
           for (const e of t.effects) {
             if (e.type === 'pauseBand' && e.checkpointIndex !== null) {
@@ -178,7 +178,8 @@ describe('adaptive reducer (properties)', () => {
       fc.property(scenarioArb, ({ actions, session, mode }) => {
         const { log } = run(actions, session, mode);
         for (const t of log) {
-          const fromWait = t.before.status === 'CHORD_RECOGNIZED' || (t.before.status === 'WAITING_FOR_CHORD' && t.event.type !== 'seek');
+          // A user seek moves playback elsewhere on purpose, so only automatic resumes are checked.
+          const fromWait = t.event.type !== 'seek' && (t.before.status === 'CHORD_RECOGNIZED' || t.before.status === 'WAITING_FOR_CHORD');
           const play = t.effects.find((e) => e.type === 'playBand');
           if (!fromWait || !play || play.type !== 'playBand') continue;
           const expected = t.before.status === 'CHORD_RECOGNIZED' ? t.before.resumeFrom : t.before.checkpoints[t.before.cpIndex]!.time;

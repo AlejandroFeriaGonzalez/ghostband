@@ -121,3 +121,14 @@ The adaptive engine is the hero moment (brief §1, §6): in Adaptive Mode the ba
 3. WHEN the band is playing and the position reaches the end, THE Conductor SHALL dispatch `ended`.
 4. WHERE the build is a dev or test build, THE System SHALL expose `window.__ghostband` for reading engine state and injecting notes, and SHALL not expose it in the production build.
 5. WHEN, in the running app in Adaptive mode, the player does not play the next chord, THE System SHALL reach `WAITING_FOR_CHORD`, hold the transport position, keep waiting on a wrong chord, and resume from the checkpoint when the right chord is injected.
+
+### Requirement 9: Practice loop
+
+**User Story:** As a learner stuck on one phrase, I want the band to repeat that phrase until I have it, so that I can practise a hard change without restarting the song by hand.
+
+#### Acceptance Criteria
+
+1. WHEN the player sets a loop (start and end in song seconds), THE Reducer SHALL store it in its state; WHEN the loop is set to null, THE Reducer SHALL clear it.
+2. WHEN the position reaches the loop end while the band is playing, THE Reducer SHALL move the band back to the loop start without pausing it.
+3. WHEN the loop wraps, THE Reducer SHALL re-arm the checkpoints from the loop start, so that each pass is judged again and, in Adaptive mode, waited for again, and SHALL not wait at a checkpoint at the loop end.
+4. WHEN the loop is cleared during playback, THE Reducer SHALL let the song continue past the former loop end.

@@ -274,6 +274,38 @@ describe('WebAudioEngine', () => {
     await expect(e.loadTracks([{ id: 'a', url: 'a' }])).rejects.toThrow(/Could not load track "a" from a: HTTP 404/);
   });
 
+  it('reports decode failures with the track id and the decoder message, and loads nothing', async () => {
+    const c = new FakeContext();
+    const good = fakeFetch(c, { a: {} });
+    // "b" downloads fine, but its bytes are not registered with the fake decoder, which throws EncodingError.
+    const fetchFn: FetchLike = async (url) => (url === 'b' ? { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(4) } : good(url));
+    const e = new WebAudioEngine(c as unknown as AudioContext, fetchFn);
+    const err = await e.loadTracks([{ id: 'a', url: 'a' }, { id: 'b', url: 'b' }]).catch((x: unknown) => x);
+    expect(err).toBeInstanceOf(TrackLoadError);
+    expect((err as TrackLoadError).code).toBe('decode');
+    expect((err as TrackLoadError).trackId).toBe('b');
+    expect((err as Error).message).toBe('Could not decode track "b": EncodingError');
+    expect(e.duration).toBe(0);
+    expect(e.decodedBytes()).toBe(0);
+    await e.play();
+    expect(c.sources).toHaveLength(0);
+  });
+
+  it('decodedBytes() sums length x channels x 4 bytes (float32) over the loaded tracks', async () => {
+    const c = new FakeContext();
+    const e = new WebAudioEngine(
+      c as unknown as AudioContext,
+      fakeFetch(c, { s: { length: 1000, numberOfChannels: 2 }, m: { length: 1000, numberOfChannels: 1 } }),
+    );
+    expect(e.decodedBytes()).toBe(0);
+    await e.loadTracks([{ id: 's', url: 's' }, { id: 'm', url: 'm' }]);
+    expect(e.decodedBytes()).toBe(1000 * 2 * 4 + 1000 * 1 * 4);
+    await e.loadTracks([{ id: 'm', url: 'm' }]);
+    expect(e.decodedBytes()).toBe(4000);
+    e.dispose();
+    expect(e.decodedBytes()).toBe(0);
+  });
+
   it('a load or dispose right after a pause waits for the fade-out before disconnecting', async () => {
     await engine.play();
     ctx.currentTime = 1;

@@ -28,6 +28,7 @@ This spec covers GhostBand's screens (brief §3 user journey, §9 interface): th
 3. IF no backend is configured or reachable THEN THE Landing SHALL disable the upload action, say so plainly, point to the demo and show the two commands `npm run backend` and `npm run dev`.
 4. IF a dropped or chosen file is not MP3 or WAV, or exceeds the backend's size limit, THEN THE Landing SHALL show a specific error and not upload.
 5. WHEN a backend is reachable, THE Landing SHALL show its device, model and duration limit.
+6. WHEN a backend is reachable, THE Landing SHALL offer an unchecked "Six stems (experimental)" option that, when checked, uploads with the `htdemucs_6s` model and says that its piano stem is known to be weak.
 
 ### Requirement 2: Processing page
 
@@ -131,3 +132,13 @@ This spec covers GhostBand's screens (brief §3 user journey, §9 interface): th
 1. WHEN `#/song/<id>` is opened for a ready song, THE Studio SHALL validate the backend manifest and open it with the "Your upload" badge and the backend's stems.
 2. WHEN `#/song/<id>` is opened for a song that is not ready, THE System SHALL show the Processing page for it.
 3. IF the backend manifest is invalid or the song is missing THEN THE System SHALL show a specific error with links back and to the demo.
+
+### Requirement 11: Practice loop
+
+**User Story:** As a learner stuck on one phrase, I want to loop it with one click, so that I can repeat a hard change until I have it.
+
+#### Acceptance Criteria
+
+1. THE Studio transport SHALL offer a "Loop phrase" button that, when pressed, loops from one beat before the chord under the playhead through the end of the fourth chord from there.
+2. WHILE a loop is set, THE Studio SHALL show its start and end on the button and highlight the looped region on the timeline, and playback SHALL wrap from the loop end back to the loop start without stopping.
+3. WHEN the loop button is pressed again, THE Studio SHALL clear the loop.

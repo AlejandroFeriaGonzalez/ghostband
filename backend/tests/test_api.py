@@ -8,6 +8,7 @@ import io
 import math
 import shutil
 import subprocess
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -49,6 +50,40 @@ class DoubleSeparator:
         stems["bass"] = 0.4 * x
         stems["other"] = 0.6 * x
         return SeparationResult(stems=stems, sample_rate=sr, model=self.model_name, device="cpu", seconds=0.0)
+
+
+class UnequalStemsSeparator(DoubleSeparator):
+    """Test double: returns one stem a frame shorter than the others."""
+
+    def separate_array(self, audio: np.ndarray, sr: int) -> SeparationResult:
+        res = super().separate_array(audio, sr)
+        res.stems["vocals"] = res.stems["vocals"][:, :-1]
+        return res
+
+
+class BlockingSeparator(DoubleSeparator):
+    """Test double: each separation blocks until `release` is set and records how many run at once."""
+
+    def __init__(self, model_name: str) -> None:
+        super().__init__(model_name)
+        self.release = threading.Event()
+        self.started = threading.Event()
+        self._lock = threading.Lock()
+        self.active = 0
+        self.max_active = 0
+
+    def separate_array(self, audio: np.ndarray, sr: int) -> SeparationResult:
+        with self._lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+        self.started.set()
+        try:
+            if not self.release.wait(timeout=30):
+                raise RuntimeError("test separator was never released")
+            return super().separate_array(audio, sr)
+        finally:
+            with self._lock:
+                self.active -= 1
 
 
 def song_wav(seconds_each: float = 2.0) -> bytes:
@@ -304,6 +339,73 @@ def test_failure_is_specific_and_retryable(settings: Settings) -> None:
         assert client.post(f"/api/songs/{song_id}/retry").status_code == 202
         assert wait_done(client, song_id).stage == Stage.ready
         assert client.post(f"/api/songs/{song_id}/retry").status_code == 409
+
+
+def test_unequal_stem_lengths_fail_the_song_as_not_retryable(settings: Settings) -> None:
+    with TestClient(create_app(settings, UnequalStemsSeparator)) as client:
+        song_id = upload(client, song_wav()).json()["id"]
+        status = wait_done(client, song_id)
+        assert status.stage == Stage.failed
+        assert status.failedStage == Stage.separating
+        assert status.retryable is False
+        assert status.error is not None and "different lengths" in status.error
+        assert status.manifest is None
+        assert not list((settings.songs_dir / song_id).glob("stems/*.flac"))
+        r = client.post(f"/api/songs/{song_id}/retry")
+        assert r.status_code == 409 and "retrying" in r.json()["detail"]
+        assert client.get(f"/api/songs/{song_id}/stems/drums").status_code == 409
+
+
+def wait_stage(client: TestClient, song_id: str, stage: Stage, timeout: float = 10.0) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if SongStatus.model_validate(client.get(f"/api/songs/{song_id}").json()).stage == stage:
+            return
+        time.sleep(0.02)
+    raise AssertionError(f"song {song_id} never reached {stage}")
+
+
+def test_only_one_song_is_processed_at_a_time(settings: Settings) -> None:
+    sep = BlockingSeparator("htdemucs")
+    with TestClient(create_app(settings, lambda model: sep)) as client:
+        try:
+            first = upload(client, song_wav(2.0)).json()["id"]
+            second = upload(client, song_wav(2.5)).json()["id"]
+            assert first != second
+            assert sep.started.wait(10)
+            wait_stage(client, first, Stage.separating)
+            time.sleep(0.5)  # time for a second worker, if there were one, to pick up the next song
+            second_status = SongStatus.model_validate(client.get(f"/api/songs/{second}").json())
+            assert second_status.stage == Stage.queued
+            assert sep.active == 1
+        finally:
+            sep.release.set()
+        assert wait_done(client, first).stage == Stage.ready
+        assert wait_done(client, second).stage == Stage.ready
+    assert sep.max_active == 1
+    assert sep.calls == 2
+
+
+def test_409_for_delete_while_processing_and_for_stems_not_ready(settings: Settings) -> None:
+    sep = BlockingSeparator("htdemucs")
+    with TestClient(create_app(settings, lambda model: sep)) as client:
+        try:
+            busy = upload(client, song_wav(2.0)).json()["id"]
+            queued = upload(client, song_wav(2.5)).json()["id"]
+            assert sep.started.wait(10)
+            wait_stage(client, busy, Stage.separating)
+
+            r = client.delete(f"/api/songs/{busy}")
+            assert r.status_code == 409 and "being processed" in r.json()["detail"]
+            assert (settings.songs_dir / busy).is_dir()
+            for song_id in (busy, queued):
+                r = client.get(f"/api/songs/{song_id}/stems/drums")
+                assert r.status_code == 409 and "isn't ready" in r.json()["detail"]
+        finally:
+            sep.release.set()
+        assert wait_done(client, busy).stage == Stage.ready
+        assert client.get(f"/api/songs/{busy}/stems/drums").status_code == 200
+        assert client.delete(f"/api/songs/{busy}").status_code == 204
 
 
 def test_finished_songs_survive_a_restart(settings: Settings) -> None:

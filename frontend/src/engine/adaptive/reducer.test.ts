@@ -236,6 +236,55 @@ describe('adaptive reducer: edge cases', () => {
   });
 });
 
+describe('adaptive reducer: relaxed matching', () => {
+  const ROOT_AND_THIRD_OF_AM = [57, 60];
+
+  it('setRelaxed only changes the matcher config and emits no effects', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    expect(h.state.config.relaxed).toBe(false);
+    const before = h.state;
+    const fx = h.send({ type: 'setRelaxed', relaxed: true, at: h.now });
+    expect(fx).toEqual([]);
+    expect(h.state.config.relaxed).toBe(true);
+    expect(h.state.status).toBe(before.status);
+    expect(before.config.relaxed).toBe(false); // the input state is not mutated
+  });
+
+  it('strict: root + third keeps the band waiting; relaxed: root + third resumes it', () => {
+    const strict = new Harness(PROGRESSION, BEATS);
+    strict.play();
+    strict.chord(ROOT_AND_THIRD_OF_AM);
+    strict.advance(0.5);
+    expect(strict.state.liveMatch).toBe('incomplete');
+    expect(strict.state.status).toBe('WAITING_FOR_CHORD');
+
+    const relaxed = new Harness(PROGRESSION, BEATS);
+    relaxed.send({ type: 'setRelaxed', relaxed: true, at: relaxed.now });
+    relaxed.play();
+    relaxed.chord(ROOT_AND_THIRD_OF_AM);
+    expect(relaxed.state.status).toBe('CHORD_RECOGNIZED');
+    relaxed.advance(0.3);
+    expect(relaxed.band.playing).toBe(true);
+  });
+
+  it('turning relaxed on while waiting with root + third held is picked up on the next tick; turning it off again is strict', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.play();
+    h.chord(ROOT_AND_THIRD_OF_AM);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    h.send({ type: 'setRelaxed', relaxed: true, at: h.now });
+    h.advance(0.01);
+    expect(h.state.status).toBe('CHORD_RECOGNIZED');
+
+    const g = new Harness(PROGRESSION, BEATS, 'adaptive', { relaxed: true });
+    g.send({ type: 'setRelaxed', relaxed: false, at: g.now });
+    g.play();
+    g.chord(ROOT_AND_THIRD_OF_AM);
+    g.advance(0.5);
+    expect(g.state.status).toBe('WAITING_FOR_CHORD');
+  });
+});
+
 describe('adaptive reducer: practice loop', () => {
   it('wraps to the loop start without stopping, re-arms its checkpoints, and never waits at the loop end', () => {
     const h = new Harness(PROGRESSION, BEATS);
@@ -270,5 +319,52 @@ describe('adaptive reducer: practice loop', () => {
     h.send({ type: 'setLoop', loop: null, at: h.now });
     h.advance(2.5);
     expect(h.band.position).toBeGreaterThan(2.5);
+  });
+});
+describe('adaptive reducer: practice loop edge cases (engine review)', () => {
+  it('a loop that ends at the song end wraps instead of completing', () => {
+    const h = new Harness(PROGRESSION, BEATS, 'jam');
+    h.play();
+    h.send({ type: 'setLoop', loop: { start: 6, end: 8 }, at: h.now });
+    h.advance(9);
+    expect(h.state.status).not.toBe('COMPLETED');
+    expect(h.band.playing).toBe(true);
+    expect(h.band.position).toBeLessThan(8);
+    expect(h.band.position).toBeGreaterThanOrEqual(6);
+  });
+
+  it('seeking past the loop end leaves the loop alone instead of jumping back', () => {
+    const h = new Harness(PROGRESSION, BEATS, 'jam');
+    h.play();
+    h.send({ type: 'setLoop', loop: { start: 0, end: 3 }, at: h.now });
+    h.advance(0.5);
+    h.send({ type: 'seek', position: 5, at: h.now });
+    h.advance(0.5);
+    expect(h.band.position).toBeGreaterThan(5);
+  });
+
+  it('the chord right after the loop end is neither hit nor waited for inside the loop', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.countIn();
+    h.send({ type: 'setLoop', loop: { start: 0, end: 2 }, at: h.now });
+    h.advanceTo(1.7); // inside F's window (opens at 1.5), still inside the loop
+    h.chord(F);
+    expect(h.state.outcomes[1]).toBeNull();
+    h.releaseAll();
+  });
+
+  it('after a wrap the status settles to PLAYING (never stuck in RESUMING)', () => {
+    const h = new Harness(PROGRESSION, BEATS, 'jam');
+    h.play();
+    h.send({ type: 'setLoop', loop: { start: 0.5, end: 2 }, at: h.now });
+    h.advance(1.7);
+    h.advance(0.3);
+    expect(h.state.status).toBe('PLAYING');
+  });
+
+  it('a loop request outside the song is rejected instead of producing an empty loop', () => {
+    const h = new Harness(PROGRESSION, BEATS, 'jam');
+    h.send({ type: 'setLoop', loop: { start: 9, end: 10 }, at: h.now });
+    expect(h.state.loop).toBeNull();
   });
 });

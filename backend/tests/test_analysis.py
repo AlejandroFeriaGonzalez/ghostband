@@ -202,6 +202,42 @@ def test_rhythm_on_silence_reports_uncertainty() -> None:
     assert r.tempo_bpm is None and r.beats == [] and r.warnings
 
 
+def test_regular_click_track_has_no_rhythm_warnings() -> None:
+    assert analyse_rhythm(click_track(100.0, 12.0), SR).warnings == []
+
+
+def test_too_few_beats_warns_that_the_grid_is_unreliable() -> None:
+    # Two clicks in 1.5 s: the tracker finds fewer than four beats.
+    y = np.zeros(int(1.5 * SR), dtype=np.float32)
+    click = (np.exp(-np.arange(400) / 60.0) * np.sin(2 * np.pi * 1500 * np.arange(400) / SR)).astype(np.float32)
+    for t in (0.3, 1.0):
+        y[int(t * SR) : int(t * SR) + click.size] += click
+    r = analyse_rhythm(y, SR)
+    assert len(r.beats) < 4
+    assert r.warnings == ["Very few beats were detected; the beat grid is unreliable."]
+
+
+def test_irregular_beats_warn_that_grid_and_tempo_may_be_unreliable(monkeypatch: pytest.MonkeyPatch) -> None:
+    # librosa's tracker regularises real click tracks (tempo jumps, accelerandi and random clicks all
+    # came out with an inter-beat coefficient of variation below 0.12 when tried), so the tracker's
+    # output is replaced here to exercise the warning rule itself: CV of the inter-beat intervals > 0.15.
+    import librosa
+
+    from app.analysis import BEAT_HOP
+
+    times = np.cumsum([0.5] + [0.3, 0.9] * 10)  # CV = 0.5
+    frames = np.round(times * SR / BEAT_HOP).astype(int)
+    monkeypatch.setattr(librosa.beat, "beat_track", lambda **_: (np.array([100.0]), frames))
+    r = analyse_rhythm(click_track(100.0, 12.0), SR)
+    assert len(r.beats) == len(times)
+    assert r.tempo_bpm is not None
+    assert r.warnings == ["The beat is irregular; the beat grid and tempo may be unreliable."]
+
+    steady = np.round(np.arange(0.5, 11.0, 0.6) * SR / BEAT_HOP).astype(int)
+    monkeypatch.setattr(librosa.beat, "beat_track", lambda **_: (np.array([100.0]), steady))
+    assert analyse_rhythm(click_track(100.0, 12.0), SR).warnings == []
+
+
 # ---- chords on synthetic triads ---------------------------------------------------------------
 
 
@@ -240,6 +276,37 @@ def test_detect_chords_on_silence_is_no_chord_with_warning() -> None:
     res = detect_chords(np.zeros(SR * 4, dtype=np.float32), SR, [0.5, 1.0, 1.5, 2.0], 4.0)
     assert [c.label for c in res.chords] == ["N"]
     assert res.warnings
+
+
+def pitch_class_audio(chords: list[list[int]], seconds_each: float) -> np.ndarray:
+    """Any set of pitch classes (around middle C), harmonic-rich, one block per entry."""
+    n = int(seconds_each * SR)
+    t = np.arange(n) / SR
+    env = np.minimum(1.0, t / 0.02) * np.exp(-t / 3.0)
+    out = []
+    for pcs in chords:
+        y = np.zeros(n)
+        for p in pcs:
+            f = 440.0 * 2 ** ((60 + p - 69) / 12)
+            for h, a in ((1, 1.0), (2, 0.4), (3, 0.2)):
+                y += a * np.sin(2 * np.pi * f * h * t)
+        out.append(y * env)
+    return (0.1 * np.concatenate(out)).astype(np.float32)
+
+
+def test_low_confidence_warning_when_over_a_quarter_of_the_timeline_is_uncertain() -> None:
+    # Augmented triads (C E G#, D F# A#) match six major/minor triads equally well, so every
+    # step's posterior stays below LOW_CONFIDENCE (0.5).
+    beats = [i * 0.5 for i in range(1, 16)]
+    res = detect_chords(pitch_class_audio([[0, 4, 8], [2, 6, 10]] * 2, 2.0), SR, beats, 8.0)
+    voiced = [c for c in res.chords if c.label != "N"]
+    assert voiced and all(c.confidence < 0.5 for c in voiced)
+    assert res.warnings == ["100% of the chord timeline has low confidence; treat those chords as guesses."]
+
+    # Clean triads on the same grid: confident, no warning.
+    clean = detect_chords(pitch_class_audio([[9, 0, 4], [5, 9, 0], [0, 4, 7], [7, 11, 2]], 2.0), SR, beats, 8.0)
+    assert [c.label for c in clean.chords] == ["Am", "F", "C", "G"]
+    assert clean.warnings == []
 
 
 def test_detuned_recording_is_still_recognised() -> None:

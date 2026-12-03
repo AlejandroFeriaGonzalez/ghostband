@@ -1,0 +1,47 @@
+# Decisions
+
+Each entry: what, why, what was rejected. Newest at the bottom.
+
+## Machine inspection (M0, 2 Dec 22:50 UTC)
+Found: Windows 11, PowerShell 5.1 (pwsh is only a Store alias), Node 24.13, npm 11.6 (`npm.ps1` blocked by execution policy, so scripts call `npm.cmd`/`npx.cmd` or run through `node scripts/*.mjs`), uv 0.11.3, FFmpeg 8.0.1, NVIDIA GeForce RTX 4050 Laptop GPU (6 GB, driver 621.40), AMD Ryzen 7 7445HS, 15.2 GB RAM, kiro-cli 3.8.1.
+- **Python 3.11.14** via `uv python pin 3.11` (brief requirement; uv downloaded it).
+- **PyTorch 2.5.1 + cu124** from the `pytorch-cu124` index on Windows, `pytorch-cpu` index on Linux (for the Docker image). Both indexes are `explicit = true` and selected with `[tool.uv.sources]` markers; `tool.uv.environments` limits the lock to win32-AMD64 and linux-x86_64. Rejected: newer torch (2.6+) because Demucs 4.0.1 is unmaintained and 2.5.1 + torchaudio 2.5.1 is the last combination known to work with its code; CPU-only on Windows because the GPU is there.
+- First `uv add` failed: resolving every platform made uv memory-map a Linux aarch64 wheel and Windows ran out of paging file (os error 1455). Fix: the `environments` restriction above.
+- `torch.cuda.is_available()` = True on the RTX 4050 (verified with `uv run python -c ...`).
+
+## Demucs through its Python API, soundfile for I/O (M0)
+`app/separation.py` calls `demucs.pretrained.get_model` + `demucs.apply.apply_model` and reads/writes audio with soundfile. Rejected: the Demucs CLI and `demucs.api` save helpers, which go through torchaudio's changing I/O layer (brief §8 trap). No problems were hit; the wrapper fallback was not needed.
+Feasibility (30 s synthetic clip, first run, includes 80 MB weight download): load 22.2 s, separation 13.0 s on CUDA. Warm numbers are in `docs/measurements/pipeline.md`.
+
+## Upload duration limit: 420 s (M5)
+Measured realtime factors (htdemucs): 30.1x on the GPU for the full demo mix, 1.94x on this CPU for 30 s. A 420 s song is then about 14 s on the GPU and about 3.6 min on CPU (extrapolated, not measured). 7 minutes covers nearly all songs while keeping CPU-only hosts usable. Decoded stems in the browser: 122.3 MB for 4 stems x 79.6 s at 48 kHz (measured in headless Chromium), so 420 s is about 650 MB in the tab; above that browsers start to struggle. Configurable with `GHOSTBAND_MAX_DURATION_SEC`.
+
+## Demo session: synthesised in code, 16-bit FLAC (M2)
+`scripts/generate_demo.py` renders "Lantern Hollow": 84 BPM, A minor (Am F Dm E with the harmonic-minor E for the eerie pull), 79.6 s, four stems (drums, bass, FM electric piano keys, pad + theremin-like lead), swing 58%, timing jitter, reverb, fixed seed. FLAC because it decodes sample-accurately in browsers (MP3 encoder padding would shift stems against the chord timeline). Payload 14.29 MB. Rejected: WAV (about 28 MB), Opus/MP3 (padding).
+
+## Piano: Salamander Grand Piano subset, CC BY 3.0 (M3)
+22 MP3 samples (1.47 MB) self-hosted in `frontend/public/samples/salamander/` with `ATTRIBUTION.txt`. Licence verified at https://archive.org/details/SalamanderGrandPianoV3 and https://github.com/sfzinstruments/SalamanderGrandPiano. Falls back to a Tone.js synth piano if loading fails (the status bar says which one is playing). Note: MP3 here is fine because a sampler note start offset of a few ms is not a sync problem; stems are FLAC.
+
+## Mute/solo semantics (M3)
+Solo wins over mute: with any track soloed, only soloed tracks sound, even if muted. This lets the player solo the ghost track to hear the original part. Rejected: Pro Tools/Reaper "mute wins", which would make that gesture need two clicks.
+
+## Ghost track = a gain value (M3)
+The ghost track's gain is `ghostGuide x volume`, ghost guide default 0 (silent). Mute and solo still apply. Default ghost is the keys stem in the demo and "other" (where keys live) for 4-stem uploads; the player can pick any stem with "Play this".
+
+## Adaptive timing constants (M4)
+Window opens one beat before the change; grace 200 ms; fade out 30 ms; recognition hold 150 ms; fade in 60 ms; evidence window 400 ms; min confidence 0.5. Starting playback within 50 ms of a checkpoint waits immediately (the player counts the band in). Learn finalises a chord when the next checkpoint's window opens. All in `frontend/src/engine/adaptive/reducer.ts` `DEFAULT_CONFIG` and `checkpoints.ts`.
+
+## Conductor clock loop: 10 ms setInterval, position from the audio clock (M4)
+The reducer is ticked every 10 ms with `engine.getCurrentTime()` (AudioContext clock) and a wall time from `performance.now()`. Rejected: driving it from requestAnimationFrame, which stops in background tabs and is tied to rendering. Timers only decide *when* we look; *what* position we see always comes from the audio clock.
+
+## Reviewer finding: end of song missed (M4)
+The engine-reviewer agent found that `ended` fired only if a tick landed in the last 10 ms. Fixed by adding `BandEngine.isRunning` (raw transport flag) and checking after the tick. Covered by e2e `end of song: playback completes...`.
+
+## MCP config could not be written by the agent (M1)
+Writing `.kiro/settings/mcp.json` is blocked by a Kiro permission rule in this session. Screenshot reviews use Playwright directly (`frontend/e2e/screenshots.spec.ts`). The exact MCP config to add is in `docs/HUMAN_CHECKLIST.md`.
+
+## Playwright browsers inside the repo (M1)
+`PLAYWRIGHT_BROWSERS_PATH=0` (forced in `playwright.config.ts`), browsers in `frontend/node_modules`. The machine has a user-level `PLAYWRIGHT_BROWSERS_PATH=D:\caches\playwright` with an older Chromium; overriding keeps the project self-contained.
+
+## Hook commands go through one Node script (M1)
+Kiro does not document which shell runs hook commands on Windows, so each hook runs `node scripts/hooks/run.mjs <task>`, which works under cmd.exe and PowerShell 5.1 alike.

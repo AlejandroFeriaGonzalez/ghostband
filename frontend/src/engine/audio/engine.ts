@@ -74,6 +74,10 @@ export class WebAudioEngine implements BandEngine {
     return this.state.duration;
   }
 
+  get isRunning(): boolean {
+    return this.state.playing;
+  }
+
   get isPlaying(): boolean {
     return this.state.playing && !hasEnded(this.state, this.context.currentTime);
   }
@@ -214,6 +218,7 @@ export class WebAudioEngine implements BandEngine {
 
   seek(seconds: number): void {
     if (this.disposed) return;
+    this.opToken++; // a pending async start must not override this seek
     const now = this.context.currentTime;
     if (this.isPlaying) {
       this.retireSources(SHORT_FADE_SEC);

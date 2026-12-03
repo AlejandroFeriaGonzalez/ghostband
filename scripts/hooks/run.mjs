@@ -29,7 +29,7 @@ function savedFile() {
 }
 
 function run(label, cmd, args, cwd) {
-  const r = spawnSync(cmd, args, { cwd, shell: true, encoding: 'utf8' });
+  const r = spawnSync([cmd, ...args].join(' '), { cwd, shell: true, encoding: 'utf8' });
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
   if (r.status !== 0) {
     process.stderr.write(`[hook ${task}] ${label} FAILED\n${out.slice(-6000)}\n`);

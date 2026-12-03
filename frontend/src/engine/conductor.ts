@@ -318,12 +318,15 @@ export class Conductor {
         this.dispatch({ type: 'noteOn', midi: e.midi, velocity: e.velocity, at: e.at });
         break;
       case 'noteOff':
+        // The same pitch may still be held on another source (e.g. MIDI and on-screen keys).
+        if (this.bus.held().includes(e.midi)) break;
         this.piano?.noteOff(e.midi);
         this.dispatch({ type: 'noteOff', midi: e.midi, at: e.at });
         break;
       case 'releaseAll':
-        // The bus already sent one noteOff per held note of this source.
-        this.dispatch(e.reason === 'disconnect' ? { type: 'inputDisconnected', at: e.at } : { type: 'releaseAll', at: e.at });
+        // The bus already sent one noteOff per held note of this source, so only a device
+        // disconnect needs to reach the reducer (it shows the "use the on-screen keys" hint).
+        if (e.reason === 'disconnect') this.dispatch({ type: 'inputDisconnected', at: e.at });
         break;
     }
   }
@@ -334,12 +337,14 @@ export class Conductor {
     const e = this.engine;
     if (!e) return;
     const pos = e.getCurrentTime();
-    const s = this.adaptive.status;
-    if ((s === 'PLAYING' || s === 'RESUMING') && e.isPlaying && pos >= e.duration - END_EPS) {
-      this.dispatch({ type: 'ended', at: now() });
-      return;
-    }
+    // Tick first so a checkpoint in the last few ms is still handled, then detect the end.
+    // The position clamps at the duration, so compare against it with the raw transport flag
+    // (isPlaying turns false at the end, which would make the end easy to miss).
     this.dispatch({ type: 'tick', position: pos, at: now() });
+    const s = this.adaptive.status;
+    if ((s === 'PLAYING' || s === 'RESUMING') && e.isRunning && e.duration > 0 && pos >= e.duration - END_EPS) {
+      this.dispatch({ type: 'ended', at: now() });
+    }
   }
 
   private dispatch(event: AdaptiveEvent) {

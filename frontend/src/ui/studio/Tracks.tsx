@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { Conductor, ConductorSnapshot, TrackView } from '../../engine/conductor';
 import type { StemInfo } from '../../manifest/types';
 import { cssVar, STEM_COLORS, useAnimationFrame } from './hooks';
@@ -16,6 +16,7 @@ export function Tracks({ conductor, snap, waiting }: Props) {
   const lane = useRef<HTMLDivElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
   const timeLabel = useRef<HTMLSpanElement>(null);
+  const scaleMax = useMemo(() => m.stems.reduce((a, s) => s.peaks.reduce((b, p) => (p > b ? p : b), a), 0), [m.stems]);
 
   const draw = useCallback(
     (pos: number) => {
@@ -45,7 +46,7 @@ export function Tracks({ conductor, snap, waiting }: Props) {
         </div>
         {m.stems.map((s, i) => {
           const t = snap.tracks[i]!;
-          return <TrackRow key={s.id} row={i + 2} stem={s} track={t} conductor={conductor} snap={snap} onSeek={onSeek} />;
+          return <TrackRow key={s.id} row={i + 2} scaleMax={scaleMax} stem={s} track={t} conductor={conductor} snap={snap} onSeek={onSeek} />;
         })}
         <div className="playhead-layer" style={{ gridRow: `1 / span ${m.stems.length + 1}`, gridColumn: 2 }} aria-hidden="true">
           <div className="playhead" ref={playhead}>
@@ -57,7 +58,7 @@ export function Tracks({ conductor, snap, waiting }: Props) {
   );
 }
 
-function TrackRow({ row, stem, track, conductor, snap, onSeek }: { row: number; stem: StemInfo; track: TrackView; conductor: Conductor; snap: ConductorSnapshot; onSeek: (e: React.PointerEvent<HTMLDivElement>) => void }) {
+function TrackRow({ row, stem, track, conductor, snap, onSeek, scaleMax }: { row: number; scaleMax: number; stem: StemInfo; track: TrackView; conductor: Conductor; snap: ConductorSnapshot; onSeek: (e: React.PointerEvent<HTMLDivElement>) => void }) {
   const color = STEM_COLORS[stem.kind] ?? 'var(--stem-other)';
   const anySolo = snap.tracks.some((t) => t.solo);
   const audible = anySolo ? track.solo : !track.muted;
@@ -114,13 +115,14 @@ function TrackRow({ row, stem, track, conductor, snap, onSeek }: { row: number; 
         </div>
       </div>
       <div className={`wave ${ghost ? 'is-ghost' : ''} ${audible ? '' : 'is-silent'}`} onPointerDown={onSeek} style={{ gridRow: row, gridColumn: 2 }}>
-        <Waveform peaks={stem.peaks} color={color} />
+        <Waveform peaks={stem.peaks} color={color} scaleMax={scaleMax} />
       </div>
     </>
   );
 }
 
-function Waveform({ peaks, color }: { peaks: number[]; color: string }) {
+/** Peaks are drawn on one scale shared by all stems, so a near-silent stem looks near-silent. */
+function Waveform({ peaks, color, scaleMax }: { peaks: number[]; color: string; scaleMax: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const el = canvas.current;
@@ -138,7 +140,7 @@ function Waveform({ peaks, color }: { peaks: number[]; color: string }) {
       g.clearRect(0, 0, w, h);
       g.fillStyle = cssVar(color);
       const mid = h / 2;
-      const max = Math.max(0.05, ...peaks);
+      const max = Math.max(0.05, scaleMax);
       const n = peaks.length;
       for (let x = 0; x < w; x++) {
         const a = Math.floor((x / w) * n);
@@ -153,7 +155,7 @@ function Waveform({ peaks, color }: { peaks: number[]; color: string }) {
     const ro = new ResizeObserver(paint);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [peaks, color]);
+  }, [peaks, color, scaleMax]);
   return <canvas ref={canvas} className="wave-canvas" />;
 }
 

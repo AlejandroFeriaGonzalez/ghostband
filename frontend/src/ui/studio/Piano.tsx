@@ -1,4 +1,4 @@
-import { memo, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { noteName, pitchClass } from '../../music/theory';
 
 export const PIANO_LOW = 36; // C2
@@ -33,6 +33,12 @@ export const Piano = memo(function Piano({ held, targets, targetPcs, onNoteOn, o
   const targetSet = new Set(targets);
   const pcs = targetPcs ? new Set(targetPcs) : null;
   const down = useRef(new Set<number>());
+  // A blur or device release clears notes elsewhere; forget pointer presses that no longer sound,
+  // so the next click on that key plays.
+  useEffect(() => {
+    const h = new Set(held);
+    for (const m of [...down.current]) if (!h.has(m)) down.current.delete(m);
+  }, [held]);
 
   const whites: number[] = [];
   for (let m = PIANO_LOW; m <= PIANO_HIGH; m++) if (!BLACK.has(m % 12)) whites.push(m);

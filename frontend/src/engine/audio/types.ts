@@ -24,6 +24,8 @@ export interface BandEngine extends AudioEngine {
   readonly context: AudioContext;
   readonly duration: number;
   readonly isPlaying: boolean;
+  /** Raw transport flag: true from play until pause/stop, even after the position reaches the end. */
+  readonly isRunning: boolean;
   /** Start at `from` (seconds) with a band-bus fade-in. */
   playFrom(from: number, fadeInSec: number): Promise<void>;
   /** Fade the band bus out over `fadeOutSec`, then stop sources. Position freezes at call time. */

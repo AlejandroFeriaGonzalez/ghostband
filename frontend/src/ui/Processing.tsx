@@ -131,7 +131,7 @@ export function Processing(props: { file: File } | { id: string; initial?: SongS
                   {done && measured !== undefined && `${measured.toFixed(1)} s`}
                   {done && measured === undefined && 'done'}
                   {active && s.id === 'uploading' && phase.kind === 'uploading' && phase.total > 0 && `${Math.round((phase.loaded / phase.total) * 100)}%`}
-                  {active && s.id !== 'uploading' && `${((nowMs - stageStartedAt) / 1000).toFixed(0)} s elapsed`}
+                  {active && s.id !== 'uploading' && (status?.stage === 'queued' ? 'queued' : `${Math.max(0, (nowMs - stageStartedAt) / 1000).toFixed(0)} s elapsed`)}
                   {failed && 'failed'}
                 </span>
                 {active && (

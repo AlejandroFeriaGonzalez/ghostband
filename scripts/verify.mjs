@@ -24,7 +24,7 @@ for (const [name, cmd, args, cwd] of steps) {
   const started = Date.now();
   console.log(`\n=== ${name} ===`);
   // shell: true so npm.cmd / uv.exe resolve on Windows without PowerShell execution policy issues.
-  const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: true });
+  const r = spawnSync([cmd, ...args].join(' '), { cwd, stdio: 'inherit', shell: true });
   const ok = r.status === 0;
   results.push({ name, ok, seconds: ((Date.now() - started) / 1000).toFixed(1) });
   if (!ok) break;

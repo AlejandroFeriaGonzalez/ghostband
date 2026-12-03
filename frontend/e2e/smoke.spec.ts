@@ -62,3 +62,16 @@ test('Learn: guidance and per-chord feedback without ever pausing the band', asy
   await expect(page.getByTestId('accuracy')).toContainText('% on time');
   expect(errors).toEqual([]);
 });
+
+test('end of song: playback completes, and play again restarts from the top', async ({ page }) => {
+  const errors = watchConsole(page);
+  await openDemo(page);
+  await page.evaluate(() => window.__ghostband!.seek(78.6));
+  await page.getByTestId('play').click();
+  await expect.poll(async () => (await gb(page)).status, { timeout: 5000 }).toBe('COMPLETED');
+  await page.getByTestId('play').click();
+  await expect.poll(async () => (await gb(page)).status).toBe('PLAYING');
+  await expect.poll(async () => (await gb(page)).position, { timeout: 3000 }).toBeGreaterThan(0.1);
+  expect((await gb(page)).position).toBeLessThan(5);
+  expect(errors).toEqual([]);
+});

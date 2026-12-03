@@ -1,0 +1,87 @@
+import { memo, useRef } from 'react';
+import { noteName, pitchClass } from '../../music/theory';
+
+export const PIANO_LOW = 36; // C2
+export const PIANO_HIGH = 84; // C6
+
+const BLACK = new Set([1, 3, 6, 8, 10]);
+
+export interface PianoProps {
+  held: readonly number[];
+  /** Voiced target notes (shown purple). */
+  targets: readonly number[];
+  /** Pitch classes of the target chord; null in Jam (no judgement). */
+  targetPcs: readonly number[] | null;
+  onNoteOn: (midi: number) => void;
+  onNoteOff: (midi: number) => void;
+  waiting: boolean;
+}
+
+function keyState(midi: number, held: Set<number>, targets: Set<number>, pcs: Set<number> | null): string {
+  const isHeld = held.has(midi);
+  if (isHeld) {
+    if (!pcs) return 'is-held';
+    return pcs.has(pitchClass(midi)) ? 'is-correct' : 'is-wrong';
+  }
+  if (targets.has(midi)) return 'is-target';
+  return '';
+}
+
+/** C2..C6 keyboard. Pointer input goes through the conductor's note bus like any other source. */
+export const Piano = memo(function Piano({ held, targets, targetPcs, onNoteOn, onNoteOff, waiting }: PianoProps) {
+  const heldSet = new Set(held);
+  const targetSet = new Set(targets);
+  const pcs = targetPcs ? new Set(targetPcs) : null;
+  const down = useRef(new Set<number>());
+
+  const whites: number[] = [];
+  for (let m = PIANO_LOW; m <= PIANO_HIGH; m++) if (!BLACK.has(m % 12)) whites.push(m);
+  const whiteW = 100 / whites.length;
+
+  const press = (m: number) => {
+    if (down.current.has(m)) return;
+    down.current.add(m);
+    onNoteOn(m);
+  };
+  const release = (m: number) => {
+    if (!down.current.delete(m)) return;
+    onNoteOff(m);
+  };
+
+  const keyProps = (m: number) => ({
+    'data-midi': m,
+    onPointerDown: (e: React.PointerEvent) => {
+      // Allow glissando across keys: don't keep the pointer captured by the first key.
+      const el = e.currentTarget as HTMLElement;
+      if (el.hasPointerCapture?.(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      press(m);
+    },
+    onPointerUp: () => release(m),
+    onPointerLeave: () => release(m),
+    onPointerEnter: (e: React.PointerEvent) => {
+      if (e.buttons & 1) press(m);
+    },
+  });
+
+  return (
+    <div className={`piano ${waiting ? 'is-waiting' : ''}`} role="group" aria-label="Piano keyboard, C2 to C6">
+      {whites.map((m, i) => (
+        <div key={m} className={`key white ${keyState(m, heldSet, targetSet, pcs)}`} style={{ left: `${i * whiteW}%`, width: `${whiteW}%` }} {...keyProps(m)}>
+          {m % 12 === 0 && <span className="key-label">{noteName(m)}</span>}
+        </div>
+      ))}
+      {whites.map((m, i) => {
+        const b = m + 1;
+        if (b > PIANO_HIGH || !BLACK.has(b % 12)) return null;
+        return (
+          <div
+            key={b}
+            className={`key black ${keyState(b, heldSet, targetSet, pcs)}`}
+            style={{ left: `${(i + 1) * whiteW - whiteW * 0.31}%`, width: `${whiteW * 0.62}%` }}
+            {...keyProps(b)}
+          />
+        );
+      })}
+    </div>
+  );
+});

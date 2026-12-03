@@ -8,10 +8,11 @@ interface Props {
   conductor: Conductor;
   snap: ConductorSnapshot;
   waiting: boolean;
+  targetChordIndex: number | null;
 }
 
 /** Stem mixer (left) aligned row-by-row with the shared timeline (right). */
-export function Tracks({ conductor, snap, waiting }: Props) {
+export function Tracks({ conductor, snap, waiting, targetChordIndex }: Props) {
   const m = conductor.manifest;
   const lane = useRef<HTMLDivElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
@@ -41,7 +42,7 @@ export function Tracks({ conductor, snap, waiting }: Props) {
           <span className="muted small">{m.source === 'demo' ? '4 stems · original mix' : m.separationModel ?? ''}</span>
         </div>
         <div className="lane-head" ref={lane} onPointerDown={onSeek} style={{ gridRow: 1, gridColumn: 2 }}>
-          <ChordLane snap={snap} conductor={conductor} />
+          <ChordLane snap={snap} conductor={conductor} targetChordIndex={targetChordIndex} />
           <TimeRuler duration={m.durationSec} />
         </div>
         {m.stems.map((s, i) => {
@@ -110,7 +111,7 @@ function TrackRow({ row, stem, track, conductor, snap, onSeek, scaleMax }: { row
             title={ghost ? 'Give this part back to the band' : 'Play this part yourself'}
             data-testid={`part-${stem.id}`}
           >
-            {ghost ? 'Return' : 'Play this'}
+            {ghost ? 'Give back' : "I'll play this"}
           </button>
         </div>
       </div>
@@ -159,7 +160,7 @@ function Waveform({ peaks, color, scaleMax }: { peaks: number[]; color: string; 
   return <canvas ref={canvas} className="wave-canvas" />;
 }
 
-function ChordLane({ snap, conductor }: { snap: ConductorSnapshot; conductor: Conductor }) {
+function ChordLane({ snap, conductor, targetChordIndex }: { snap: ConductorSnapshot; conductor: Conductor; targetChordIndex: number | null }) {
   const m = conductor.manifest;
   const byChordIndex = new Map<number, number>();
   snap.checkpoints.forEach((cp, k) => byChordIndex.set(cp.chordIndex, k));
@@ -172,7 +173,7 @@ function ChordLane({ snap, conductor }: { snap: ConductorSnapshot; conductor: Co
         return (
           <span
             key={i}
-            className={`lane-chord ${outcome ? `o-${outcome}` : ''} ${c.confidence < 0.5 ? 'is-uncertain' : ''}`}
+            className={`lane-chord ${outcome ? `o-${outcome}` : ''} ${c.confidence < 0.5 ? 'is-uncertain' : ''} ${i === targetChordIndex ? 'is-target' : ''}`}
             style={{ left: `${(c.start / m.durationSec) * 100}%`, width: `${((c.end - c.start) / m.durationSec) * 100}%` }}
             title={`${c.label} · ${c.start.toFixed(2)} s`}
           >

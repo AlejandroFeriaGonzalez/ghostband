@@ -58,11 +58,11 @@ export const STEM_COLORS: Record<string, string> = {
   drums: 'var(--stem-drums)',
   bass: 'var(--stem-bass)',
   keys: 'var(--stem-keys)',
-  piano: 'var(--stem-keys)',
+  piano: 'var(--stem-piano)',
   other: 'var(--stem-other)',
   lead: 'var(--stem-lead)',
-  vocals: 'var(--stem-vocals)',
-  guitar: 'var(--stem-other)',
+  vocals: 'var(--stem-lead)', // the demo's lead and Demucs' vocals never appear together; both carry the melody
+  guitar: 'var(--stem-guitar)',
 };
 
 export function cssVar(name: string): string {

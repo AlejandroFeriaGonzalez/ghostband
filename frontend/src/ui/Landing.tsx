@@ -72,7 +72,7 @@ export function Landing({ onUpload }: { onUpload: (file: File) => void }) {
               onDragLeave={() => setDrag(false)}
               onDrop={onDrop}
             >
-              <button className="btn btn-primary btn-lg" disabled={!available} onClick={() => input.current?.click()}>
+              <button className={`btn btn-lg ${available ? 'btn-primary' : 'btn-ghost'}`} disabled={!available} onClick={() => input.current?.click()}>
                 Create your virtual band
               </button>
               <span className="dropzone-hint">
@@ -87,7 +87,7 @@ export function Landing({ onUpload }: { onUpload: (file: File) => void }) {
                 data-testid="upload-input"
               />
             </div>
-            <button className="btn btn-ghost btn-lg" onClick={() => navigate('#/demo')} data-testid="try-demo">
+            <button className={`btn btn-lg ${available ? 'btn-ghost' : 'btn-primary'}`} onClick={() => navigate('#/demo')} data-testid="try-demo">
               Try the demo
             </button>
           </div>
@@ -97,7 +97,6 @@ export function Landing({ onUpload }: { onUpload: (file: File) => void }) {
               {error}
             </p>
           )}
-          <BackendNote backend={backend} />
         </section>
 
         <section className="modes" aria-label="Modes">
@@ -114,6 +113,7 @@ export function Landing({ onUpload }: { onUpload: (file: File) => void }) {
             <p>The same guidance, but the band waits at each chord change until you play it, then comes back in on the downbeat.</p>
           </article>
         </section>
+        <BackendNote backend={backend} />
       </main>
 
       <footer className="landing-foot">

@@ -26,7 +26,7 @@ export function ChordStrip({ chords, current, snap, targetChordIndex }: Props) {
     if (o) outcomeByChord.set(cp.chordIndex, o);
   });
   const start = Math.max(0, current - 1);
-  const visible = chords.slice(start, start + 9).map((c, j) => ({ c, i: start + j }));
+  const visible = chords.slice(start, start + 13).map((c, j) => ({ c, i: start + j }));
   const next = chords.findIndex((c, i) => i > current && c.label !== 'N');
   return (
     <section className="chord-strip" aria-label="Chord strip">
@@ -48,7 +48,7 @@ export function ChordStrip({ chords, current, snap, targetChordIndex }: Props) {
             <li key={i} className={cls} data-testid={i === current ? 'chord-current' : undefined}>
               <span className="chord-name">{c.label === 'N' ? '—' : c.label}</span>
               <span className="chord-tag">
-                {i === current ? 'now' : i === next ? 'next' : c.confidence < 0.5 ? 'uncertain' : o ? OUTCOME_LABEL[o] : ''}
+                {i === targetChordIndex && snap.status === 'WAITING_FOR_CHORD' ? 'waiting' : i === current ? 'now' : i === next ? 'next' : c.confidence < 0.5 ? 'uncertain' : o ? OUTCOME_LABEL[o] : ''}
               </span>
             </li>
           );

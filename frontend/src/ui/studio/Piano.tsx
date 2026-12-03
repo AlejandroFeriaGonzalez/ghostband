@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react';
-import { noteName, pitchClass } from '../../music/theory';
+import { noteName, pitchClass, PITCH_CLASS_NAMES } from '../../music/theory';
 
 export const PIANO_LOW = 36; // C2
 export const PIANO_HIGH = 84; // C6
@@ -73,7 +73,7 @@ export const Piano = memo(function Piano({ held, targets, targetPcs, onNoteOn, o
     <div className={`piano ${waiting ? 'is-waiting' : ''}`} role="group" aria-label="Piano keyboard, C2 to C6">
       {whites.map((m, i) => (
         <div key={m} className={`key white ${keyState(m, heldSet, targetSet, pcs)}`} style={{ left: `${i * whiteW}%`, width: `${whiteW}%` }} {...keyProps(m)}>
-          {m % 12 === 0 && <span className="key-label">{noteName(m)}</span>}
+          {targetSet.has(m) ? <span className="key-label key-label-target">{PITCH_CLASS_NAMES[m % 12]}</span> : m % 12 === 0 && <span className="key-label">{noteName(m)}</span>}
         </div>
       ))}
       {whites.map((m, i) => {
@@ -85,7 +85,9 @@ export const Piano = memo(function Piano({ held, targets, targetPcs, onNoteOn, o
             className={`key black ${keyState(b, heldSet, targetSet, pcs)}`}
             style={{ left: `${(i + 1) * whiteW - whiteW * 0.31}%`, width: `${whiteW * 0.62}%` }}
             {...keyProps(b)}
-          />
+          >
+            {targetSet.has(b) && <span className="key-label key-label-target">{PITCH_CLASS_NAMES[b % 12]}</span>}
+          </div>
         );
       })}
     </div>

@@ -9,23 +9,40 @@ export interface TargetChord {
 }
 
 /** The frame people remember: the band is waiting, and the chord to play is front and centre. */
-export function WaitingBanner({ snap, target, onSkip }: { snap: ConductorSnapshot; target: TargetChord | null; onSkip: () => void }) {
+export function WaitingBanner({ snap, target, onSkip, anchor }: { snap: ConductorSnapshot; target: TargetChord | null; onSkip: () => void; anchor: number }) {
   const recognized = snap.status === 'CHORD_RECOGNIZED';
   if (snap.status !== 'WAITING_FOR_CHORD' && !recognized) return null;
   const hint = snap.liveMatch === 'incomplete' ? 'Keep going…' : snap.liveMatch === 'incorrect' ? 'Not that one. Try again.' : null;
+  const heldPcs = new Set(snap.held.map((m) => ((m % 12) + 12) % 12));
+  // Sit next to the held playhead (right of it, or left of it near the end of the song).
+  const side = anchor > 0.6 ? 'left' : 'right';
   return (
-    <div className={`waiting ${recognized ? 'is-recognized' : ''}`} role="status" aria-live="polite" data-testid="waiting-banner">
-      <div className="waiting-ghost" aria-hidden="true">
-        <GhostMark size={34} />
+    <div
+      className={`waiting side-${side} ${recognized ? 'is-recognized' : ''}`}
+      style={{ '--ph': anchor } as React.CSSProperties}
+      role="status"
+      aria-live="polite"
+      data-testid="waiting-banner"
+    >
+      <div className="waiting-top">
+        <span className="waiting-ghost" aria-hidden="true">
+          <GhostMark size={22} />
+        </span>
+        <p className="waiting-line">{recognized ? 'There it is.' : 'Your band is waiting for you.'}</p>
       </div>
-      <p className="waiting-line">{recognized ? 'There it is.' : 'Your band is waiting for you.'}</p>
       {target && (
         <div className="waiting-chord">
           <span className="waiting-play">{recognized ? 'Played' : 'Play'}</span>
           <span className="waiting-name" data-testid="waiting-chord">
             {target.label}
           </span>
-          <span className="waiting-notes">{target.pcs.map((p) => PITCH_CLASS_NAMES[p]).join(' · ')}</span>
+          <span className="waiting-notes">
+            {target.pcs.map((p) => (
+              <span key={p} className={`note-chip ${heldPcs.has(p) ? 'is-held' : ''}`}>
+                {PITCH_CLASS_NAMES[p]}
+              </span>
+            ))}
+          </span>
         </div>
       )}
       <div className="waiting-foot">
@@ -57,7 +74,7 @@ const FEEDBACK_TEXT: Partial<Record<FeedbackView['kind'], string>> = {
   wrong: 'wrong notes',
   missed: 'missed',
   skipped: 'skipped',
-  recognized: 'played, band back in',
+  recognized: "band's back",
 };
 
 export function StatusBar({ conductor, snap, currentLabel }: { conductor: Conductor; snap: ConductorSnapshot; currentLabel: string }) {
@@ -71,7 +88,7 @@ export function StatusBar({ conductor, snap, currentLabel }: { conductor: Conduc
       <div className="sb-cell">
         <span className="sb-k">Instrument</span>
         <span className="sb-v">{snap.instrument ? `${snap.instrument.name}${snap.instrument.voice === 'synth' ? ' (synth)' : ''}` : 'loading…'}</span>
-        <span className="sb-d">keys A–; · octave Z/X ({snap.octave})</span>
+        <span className="sb-d">computer keys A–; from C{snap.octave} · Z/X octave</span>
       </div>
       <div className="sb-cell sb-center">
         <span className="sb-k">Current chord</span>
@@ -91,7 +108,7 @@ export function StatusBar({ conductor, snap, currentLabel }: { conductor: Conduc
               </span>
             )}
             <span className="sb-v" data-testid="accuracy">
-              {judged > 0 ? `${Math.round((s.onTime / judged) * 100)}% on time` : 'no chords judged yet'}
+              {judged > 0 ? `${s.onTime + s.afterWait}/${judged} chords landed` : 'no chords judged yet'}
             </span>
             <span className="sb-d">
               {s.onTime} on time · {s.afterWait} after wait · {s.incomplete + s.wrong + s.missed} not landed · {s.skipped} skipped
@@ -127,7 +144,7 @@ export function SettingsPanel({ conductor, snap, onClose }: { conductor: Conduct
         {midi.kind === 'requesting' && <p className="muted">Waiting for MIDI permission…</p>}
         {midi.kind === 'denied' && (
           <>
-            <p className="muted">MIDI access was blocked: {midi.message}</p>
+            <p className="muted">{midi.message}</p>
             <button className="btn btn-ghost btn-sm" onClick={() => void conductor.requestMidi()}>
               Try again
             </button>

@@ -28,7 +28,8 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
+  // Specs that target an already running server (hosted build, dev server + backend) skip this.
+  webServer: process.env.HOSTED_URL || process.env.PIPELINE_E2E ? undefined : {
     // Test build: exposes window.__ghostband and has no backend configured.
     command: 'npx vite build --mode test && npx vite preview --port 4173 --strictPort',
     url: `http://localhost:${PORT}`,

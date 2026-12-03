@@ -1,0 +1,57 @@
+# Publishes the static frontend (demo works fully, no backend) to GitHub Pages.
+# Prepared but not active: it only runs when started by hand (Actions tab -> "Deploy to GitHub Pages"
+# -> Run workflow), after Pages is set to "GitHub Actions" in the repo settings.
+# See docs/HUMAN_CHECKLIST.md.
+name: Deploy to GitHub Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_path:
+        description: 'Public base path (repo name for project pages)'
+        required: false
+        default: '/ghostband/'
+      api_base_url:
+        description: 'Optional backend URL (leave empty for demo-only hosting)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+        env:
+          GHOSTBAND_BASE: ${{ inputs.base_path }}
+          VITE_API_BASE_URL: ${{ inputs.api_base_url }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

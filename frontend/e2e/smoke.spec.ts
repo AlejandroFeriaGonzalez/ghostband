@@ -59,7 +59,7 @@ test('Learn: guidance and per-chord feedback without ever pausing the band', asy
   expect(s.status).toBe('PLAYING');
   expect(s.outcomes[0]).toBe('onTime');
   expect(s.outcomes[1]).toBe('missed');
-  await expect(page.getByTestId('accuracy')).toContainText('% on time');
+  await expect(page.getByTestId('accuracy')).toContainText('chords landed');
   expect(errors).toEqual([]);
 });
 

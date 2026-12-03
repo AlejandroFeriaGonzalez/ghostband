@@ -423,7 +423,7 @@ def build_manifest(stems: dict[str, np.ndarray], chords: list[ChordEvent], song_
     return {
         "schemaVersion": 1,
         "id": "demo-lantern-hollow",
-        "title": "Lantern Hollow (GhostBand demo)",
+        "title": "Lantern Hollow",
         "source": "demo",
         "durationSec": round(duration, 6),
         "sampleRate": SR,

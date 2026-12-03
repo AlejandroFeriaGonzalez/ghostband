@@ -101,7 +101,10 @@ function StudioView({ conductor }: { conductor: Conductor }) {
   useStudioShortcuts(conductor);
 
   const guidance = useMemo(() => computeGuidance(conductor, snap, current), [conductor, snap, current]);
-  const waiting = snap.status === 'WAITING_FOR_CHORD' || snap.status === 'CHORD_RECOGNIZED';
+  const waiting = snap.status === 'WAITING_FOR_CHORD';
+  const recognized = snap.status === 'CHORD_RECOGNIZED';
+  const holdCp = waiting ? snap.checkpoints[snap.cpIndex] : recognized ? snap.checkpoints[snap.cpIndex - 1] : undefined;
+  const anchor = holdCp ? holdCp.time / m.durationSec : 0;
   const currentChord = m.chords[current];
 
   return (
@@ -148,12 +151,12 @@ function StudioView({ conductor }: { conductor: Conductor }) {
             </button>
           </div>
         ) : (
-          <Tracks conductor={conductor} snap={snap} waiting={waiting} />
+          <Tracks conductor={conductor} snap={snap} waiting={waiting} targetChordIndex={guidance.targetChordIndex} />
         )}
         {snap.load.kind === 'loading' && <div className="loading-veil">Decoding stems and loading the piano…</div>}
-        <WaitingBanner snap={snap} target={guidance.target} onSkip={() => conductor.skip()} />
-        {settings && <SettingsPanel conductor={conductor} snap={snap} onClose={() => setSettings(false)} />}
+        <WaitingBanner snap={snap} target={guidance.target} onSkip={() => conductor.skip()} anchor={anchor} />
       </div>
+      {settings && <SettingsPanel conductor={conductor} snap={snap} onClose={() => setSettings(false)} />}
 
       <ChordStrip chords={m.chords} current={current} snap={snap} targetChordIndex={guidance.targetChordIndex} />
 
@@ -166,12 +169,12 @@ function StudioView({ conductor }: { conductor: Conductor }) {
             </>
           ) : guidance.target ? (
             <>
-              <span className="guide-k">{waiting ? 'Waiting for' : 'Play'}</span>
+              <span className="guide-k">{waiting ? 'Waiting for' : recognized ? 'Played' : 'Play'}</span>
               <span className="guide-v" data-testid="target-chord">
                 {guidance.target.label}
               </span>
               <span className={`guide-live live-${snap.liveMatch}`}>
-                {snap.liveMatch === 'correct' ? 'yes' : snap.liveMatch === 'incomplete' ? 'keep going' : snap.liveMatch === 'incorrect' ? 'not that one' : ''}
+                {recognized ? "✓ band's back" : snap.liveMatch === 'correct' ? '✓ yes' : snap.liveMatch === 'incomplete' ? 'keep going' : snap.liveMatch === 'incorrect' ? 'not that one' : ''}
               </span>
             </>
           ) : (

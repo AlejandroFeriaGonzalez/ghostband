@@ -17,7 +17,10 @@ const steps = [
   ['backend: typecheck', 'uv', ['run', 'mypy', 'app'], backend],
   ['backend: unit + property tests', 'uv', ['run', 'pytest', '-q'], backend],
 ];
-if (!fast) steps.push(['frontend: e2e (Playwright, Chromium)', 'npm', ['run', 'e2e'], frontend]);
+if (!fast) {
+  steps.push(['frontend: hosted build check (GitHub Pages sub-path, no test handle)', 'node', ['scripts/check-build.mjs'], root]);
+  steps.push(['frontend: e2e (Playwright, Chromium)', 'npm', ['run', 'e2e'], frontend]);
+}
 
 const results = [];
 for (const [name, cmd, args, cwd] of steps) {

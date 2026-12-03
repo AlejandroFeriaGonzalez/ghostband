@@ -26,6 +26,8 @@ export interface PianoOptions {
   baseUrl?: string;
   /** Give up on samples after this long and keep the synth (default 20 s). */
   loadTimeoutMs?: number;
+  /** 'grand' (sampled, synth fallback) or 'electric' (FM electric piano, no samples). */
+  sound?: 'grand' | 'electric';
 }
 
 const toneContexts = new WeakMap<AudioContext, Tone.Context>();
@@ -133,6 +135,65 @@ function createSynthVoice(context: Tone.Context, out: Tone.Gain): Voice {
   };
 }
 
+/** Second instrument sound: a tine-style FM electric piano (bell attack, round sustain, tremolo-free). */
+function createElectricVoice(context: Tone.Context, out: Tone.Gain): Voice {
+  const filter = new Tone.Filter({ context, type: 'lowpass', frequency: 4200, rolloff: -12, Q: 0.3 });
+  filter.connect(out);
+  const tine = new Tone.PolySynth({
+    context,
+    voice: Tone.FMSynth,
+    maxPolyphony: 32,
+    options: {
+      harmonicity: 1,
+      modulationIndex: 3.2,
+      oscillator: { type: 'sine' },
+      modulation: { type: 'sine' },
+      envelope: { attack: 0.002, decay: 2.2, sustain: 0.18, release: 0.5, decayCurve: 'exponential', releaseCurve: 'exponential' },
+      modulationEnvelope: { attack: 0.002, decay: 0.35, sustain: 0.05, release: 0.3 },
+    },
+  });
+  const bell = new Tone.PolySynth({
+    context,
+    voice: Tone.FMSynth,
+    maxPolyphony: 32,
+    options: {
+      harmonicity: 7,
+      modulationIndex: 1.2,
+      envelope: { attack: 0.001, decay: 0.25, sustain: 0, release: 0.1 },
+      modulationEnvelope: { attack: 0.001, decay: 0.15, sustain: 0, release: 0.1 },
+    },
+  });
+  tine.volume.value = -7;
+  bell.volume.value = -24;
+  tine.connect(filter);
+  bell.connect(filter);
+  const sounding = new Set<string>();
+  const releaseNote = (note: string, time: number) => {
+    tine.triggerRelease(note, time);
+    bell.triggerRelease(note, time);
+    sounding.delete(note);
+  };
+  return {
+    attack(note, time, gain) {
+      if (sounding.has(note)) releaseNote(note, time);
+      tine.triggerAttack(note, time, gain);
+      bell.triggerAttack(note, time, gain);
+      sounding.add(note);
+    },
+    release: releaseNote,
+    releaseAll(time) {
+      for (const note of [...sounding]) releaseNote(note, time);
+      tine.releaseAll(time);
+      bell.releaseAll(time);
+    },
+    dispose() {
+      tine.dispose();
+      bell.dispose();
+      filter.dispose();
+    },
+  };
+}
+
 /** Loads the Salamander subset into a Tone.Sampler. Rejects on any load error or timeout. */
 function createSamplerVoice(context: Tone.Context, out: Tone.Gain, baseUrl: string, timeoutMs: number): Promise<Voice> {
   return new Promise<Voice>((resolve, reject) => {
@@ -183,11 +244,14 @@ class TonePiano implements Instrument {
   private disposed = false;
   private readonly baseUrl: string | null;
   private readonly timeoutMs: number;
+  private readonly electric: boolean;
 
   constructor(raw: AudioContext, destination: AudioNode, useSamples: boolean, opts: PianoOptions) {
     this.tone = toneContextFor(raw);
     this.bus = createBus(this.tone, destination);
-    this.synth = createSynthVoice(this.tone, this.bus.input);
+    this.electric = opts.sound === 'electric';
+    this.synth = this.electric ? createElectricVoice(this.tone, this.bus.input) : createSynthVoice(this.tone, this.bus.input);
+    if (this.electric) useSamples = false;
     this.active = this.synth;
     this.baseUrl = useSamples ? (opts.baseUrl ?? samplesBaseUrl(import.meta.env.BASE_URL)) : null;
     this.timeoutMs = opts.loadTimeoutMs ?? 20_000;
@@ -198,6 +262,7 @@ class TonePiano implements Instrument {
   }
 
   get name(): string {
+    if (this.electric) return 'Electric piano';
     return this.voice === 'sampled' ? 'Salamander Grand Piano' : 'Synth piano';
   }
 
@@ -276,6 +341,11 @@ class TonePiano implements Instrument {
 /** Sampled piano (falls back to the synth if samples cannot be loaded; load() still resolves). */
 export function createPiano(context: AudioContext, destination?: AudioNode, opts: PianoOptions = {}): Instrument {
   return new TonePiano(context, destination ?? context.destination, true, opts);
+}
+
+/** Second sound: FM electric piano (synth, no samples). */
+export function createElectricPiano(context: AudioContext, destination?: AudioNode): Instrument {
+  return new TonePiano(context, destination ?? context.destination, false, { sound: 'electric' });
 }
 
 /** Synth-only piano: no network, voice is always 'synth'. */

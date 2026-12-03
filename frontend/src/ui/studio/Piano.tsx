@@ -6,6 +6,18 @@ export const PIANO_HIGH = 84; // C6
 
 const BLACK = new Set([1, 3, 6, 8, 10]);
 
+const WHITES: number[] = [];
+for (let m = PIANO_LOW; m <= PIANO_HIGH; m++) if (!BLACK.has(m % 12)) WHITES.push(m);
+
+/** Horizontal position of a key as fractions (0..1) of the keyboard width; shared with the falling notes. */
+export function keyGeometry(midi: number): { left: number; width: number; black: boolean } | null {
+  if (midi < PIANO_LOW || midi > PIANO_HIGH) return null;
+  const w = 1 / WHITES.length;
+  if (!BLACK.has(midi % 12)) return { left: WHITES.indexOf(midi) * w, width: w, black: false };
+  const i = WHITES.indexOf(midi - 1);
+  return { left: (i + 1) * w - w * 0.31, width: w * 0.62, black: true };
+}
+
 export interface PianoProps {
   held: readonly number[];
   /** Voiced target notes (shown purple). */

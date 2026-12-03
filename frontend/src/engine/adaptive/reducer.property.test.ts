@@ -17,7 +17,9 @@ type Action =
   | { k: 'seek'; pos: number }
   | { k: 'skip' }
   | { k: 'mode'; mode: Mode }
-  | { k: 'disconnect' };
+  | { k: 'disconnect' }
+  | { k: 'loop'; start: number; len: number }
+  | { k: 'noLoop' };
 
 const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 6, arbitrary: fc.double({ min: 0.01, max: 1.5, noNaN: true }).map((sec) => ({ k: 'advance', sec }) as Action) },
@@ -33,6 +35,8 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 1, arbitrary: fc.constant({ k: 'skip' } as Action) },
   { weight: 1, arbitrary: fc.constantFrom<Mode>('jam', 'learn', 'adaptive').map((mode) => ({ k: 'mode', mode }) as Action) },
   { weight: 1, arbitrary: fc.constant({ k: 'disconnect' } as Action) },
+  { weight: 1, arbitrary: fc.tuple(fc.double({ min: 0, max: 6, noNaN: true }), fc.double({ min: 0.3, max: 4, noNaN: true })).map(([start, len]) => ({ k: 'loop', start, len }) as Action) },
+  { weight: 1, arbitrary: fc.constant({ k: 'noLoop' } as Action) },
 );
 
 const SESSIONS = [
@@ -99,6 +103,12 @@ function run(actions: Action[], sessionIdx: number, mode: Mode) {
       case 'disconnect':
         h.send({ type: 'inputDisconnected', at });
         break;
+      case 'loop':
+        h.send({ type: 'setLoop', loop: { start: a.start, end: a.start + a.len }, at });
+        break;
+      case 'noLoop':
+        h.send({ type: 'setLoop', loop: null, at });
+        break;
     }
   }
   return { h, log };
@@ -148,7 +158,8 @@ describe('adaptive reducer (properties)', () => {
         let pauses = new Map<number, number>();
         for (const t of log) {
           // A new pass starts when the user seeks, stops or restarts from the end.
-          if (t.event.type === 'seek' || t.event.type === 'stop' || t.event.type === 'load' || (t.event.type === 'play' && t.before.status === 'COMPLETED')) pauses = new Map();
+          const loopWrap = t.event.type === 'tick' && t.effects.some((e) => e.type === 'seekBand');
+          if (loopWrap || t.event.type === 'seek' || t.event.type === 'stop' || t.event.type === 'load' || (t.event.type === 'play' && t.before.status === 'COMPLETED')) pauses = new Map();
           for (const e of t.effects) {
             if (e.type === 'pauseBand' && e.checkpointIndex !== null) {
               const n = (pauses.get(e.checkpointIndex) ?? 0) + 1;
@@ -182,9 +193,10 @@ describe('adaptive reducer (properties)', () => {
     const seen = new Set<string>();
     fc.assert(
       fc.property(scenarioArb, ({ actions, session, mode }) => {
-        for (const t of run(actions, session, mode).log) seen.add(t.after.status);
+        // Loops can keep a pass from ever ending, so leave them out of this reachability check.
+        for (const t of run(actions.filter((a) => a.k !== 'loop'), session, mode).log) seen.add(t.after.status);
       }),
-      { numRuns: 300, seed: 42 },
+      { numRuns: 1000, seed: 42 },
     );
     for (const s of ['WAITING_FOR_CHORD', 'CHORD_RECOGNIZED', 'RESUMING', 'PAUSED', 'COMPLETED']) expect(seen).toContain(s);
   });

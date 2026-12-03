@@ -24,6 +24,7 @@ export type GbState = {
   outcomes: (string | null)[];
   held: number[];
   contextState: string | null;
+  loop: { start: number; end: number } | null;
 };
 
 export const NOTES: Record<string, number[]> = {

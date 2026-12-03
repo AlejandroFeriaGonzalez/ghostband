@@ -49,6 +49,11 @@ export function Tracks({ conductor, snap, waiting, targetChordIndex }: Props) {
           const t = snap.tracks[i]!;
           return <TrackRow key={s.id} row={i + 2} scaleMax={scaleMax} stem={s} track={t} conductor={conductor} snap={snap} onSeek={onSeek} />;
         })}
+        {snap.loop && (
+          <div className="loop-layer" style={{ gridRow: `1 / span ${m.stems.length + 1}`, gridColumn: 2 }} aria-hidden="true">
+            <div className="loop-region" style={{ left: `${(snap.loop.start / m.durationSec) * 100}%`, width: `${((snap.loop.end - snap.loop.start) / m.durationSec) * 100}%` }} />
+          </div>
+        )}
         <div className="playhead-layer" style={{ gridRow: `1 / span ${m.stems.length + 1}`, gridColumn: 2 }} aria-hidden="true">
           <div className="playhead" ref={playhead}>
             <span ref={timeLabel} />

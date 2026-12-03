@@ -10,6 +10,7 @@ import { ChordStrip } from './studio/ChordStrip';
 import { useCurrentChordIndex, useSnapshot } from './studio/hooks';
 import { SettingsPanel, StatusBar, WaitingBanner, type TargetChord } from './studio/Panels';
 import { Piano } from './studio/Piano';
+import { FallingNotes } from './studio/FallingNotes';
 import { Tracks } from './studio/Tracks';
 import { Transport } from './studio/Transport';
 import { installDebugHandle } from './debugHandle';
@@ -187,6 +188,8 @@ function StudioView({ conductor }: { conductor: Conductor }) {
             {snap.ghostId ? `You play: ${snap.tracks.find((t) => t.id === snap.ghostId)?.name ?? ''}` : 'Pick a part to play in the mixer'}
           </span>
         </div>
+        <div className="keys-col">
+        <FallingNotes conductor={conductor} active={snap.mode !== 'jam'} />
         <Piano
           held={snap.held}
           targets={guidance.targetNotes}
@@ -195,6 +198,7 @@ function StudioView({ conductor }: { conductor: Conductor }) {
           onNoteOff={(n) => conductor.noteOff(n)}
           waiting={waiting}
         />
+        </div>
       </div>
 
       <StatusBar conductor={conductor} snap={snap} currentLabel={currentChord && currentChord.label !== 'N' ? currentChord.label : '—'} />

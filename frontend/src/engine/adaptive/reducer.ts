@@ -93,6 +93,8 @@ export interface AdaptiveState {
   stats: Stats;
   /** Shown while waiting if the MIDI device went away. */
   inputHint: string | null;
+  /** Practice loop in song time; reaching `end` while playing jumps back to `start` (a new pass). */
+  loop: { start: number; end: number } | null;
 }
 
 export type AdaptiveEvent =
@@ -108,6 +110,7 @@ export type AdaptiveEvent =
   | { type: 'skip'; at: number }
   | { type: 'setMode'; mode: Mode; at: number }
   | { type: 'setRelaxed'; relaxed: boolean; at: number }
+  | { type: 'setLoop'; loop: { start: number; end: number } | null; at: number }
   | { type: 'inputDisconnected'; at: number }
   | { type: 'inputConnected'; at: number }
   | { type: 'ended'; at: number };
@@ -153,6 +156,7 @@ export function initialState(config: Partial<AdaptiveConfig> = {}, mode: Mode = 
     outcomes: [],
     stats: ZERO_STATS,
     inputHint: null,
+    loop: null,
   };
 }
 
@@ -289,6 +293,17 @@ function advance(s: Draft, fx: AdaptiveEffect[]) {
     }
     return;
   }
+}
+
+/** Loop wrap: jump back without stopping, re-arm the loop's checkpoints and drop evidence. */
+function wrapLoop(s: Draft, fx: AdaptiveEffect[], start: number) {
+  rearmFrom(s, start);
+  clearActive(s);
+  s.position = start;
+  s.cpIndex = indexFrom(s, start);
+  fx.push({ type: 'seekBand', to: start });
+  const cp = s.checkpoints[s.cpIndex];
+  if (guided(s) && cp && start >= cp.windowStart - EPS) s.windowOpenedAt = s.now;
 }
 
 function resetPass(s: Draft) {
@@ -449,6 +464,12 @@ export function reduce(state: AdaptiveState, event: AdaptiveEvent): Step {
       break;
     }
 
+    case 'setLoop': {
+      const l = event.loop;
+      s.loop = l && l.end - l.start > 0.25 ? { start: Math.max(0, l.start), end: Math.min(l.end, s.duration || l.end) } : null;
+      break;
+    }
+
     case 'setRelaxed': {
       s.config = { ...s.config, relaxed: event.relaxed };
       break;
@@ -457,6 +478,10 @@ export function reduce(state: AdaptiveState, event: AdaptiveEvent): Step {
     case 'tick': {
       if (s.status === 'PLAYING' || s.status === 'RESUMING') {
         s.position = event.position;
+        if (s.loop && s.position >= s.loop.end) {
+          wrapLoop(s, fx, s.loop.start);
+          break;
+        }
         if (s.status === 'RESUMING' && s.resumeStartedAt !== null && s.now - s.resumeStartedAt >= s.config.fadeInSec) {
           s.status = 'PLAYING';
           s.resumeStartedAt = null;
@@ -518,6 +543,7 @@ export function stateErrors(s: AdaptiveState): string[] {
   }
   if (s.status === 'CHORD_RECOGNIZED' && (s.resumeFrom === null || s.recognizedAt === null)) errs.push('recognized without resume point');
   if (s.position < -1e-9) errs.push('negative position');
+  if (s.loop && !(s.loop.end > s.loop.start)) errs.push('empty loop');
   for (const k of Object.keys(s.held)) if (!Number.isInteger(Number(k))) errs.push('non-integer held note');
   return errs;
 }

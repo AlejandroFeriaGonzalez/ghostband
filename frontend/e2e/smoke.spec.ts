@@ -75,3 +75,34 @@ test('end of song: playback completes, and play again restarts from the top', as
   expect((await gb(page)).position).toBeLessThan(5);
   expect(errors).toEqual([]);
 });
+test('loop a phrase: playback wraps back to the loop start and keeps playing', async ({ page }) => {
+  const errors = watchConsole(page);
+  await openDemo(page);
+  await page.evaluate(() => window.__ghostband!.seek(10));
+  await page.getByTestId('loop').click();
+  const loop = (await gb(page)).loop!;
+  expect(loop.start).toBeLessThan(10);
+  expect(loop.end).toBeGreaterThan(10);
+  await page.evaluate((t) => window.__ghostband!.seek(t), loop.end - 0.4);
+  await page.getByTestId('play').click();
+  await expect.poll(async () => (await gb(page)).position, { timeout: 4000 }).toBeLessThan(loop.start + 1);
+  const s = await gb(page);
+  expect(s.status).toBe('PLAYING');
+  expect(s.position).toBeGreaterThanOrEqual(loop.start - 0.01);
+  await page.getByTestId('loop').click();
+  expect((await gb(page)).loop).toBeNull();
+  expect(errors).toEqual([]);
+});
+test('settings: switch to the electric piano and keep playing without errors', async ({ page }) => {
+  const errors = watchConsole(page);
+  await openDemo(page);
+  await page.getByTestId('settings').click();
+  await page.getByTestId('instrument-sound').selectOption('electric');
+  await expect(page.locator('.statusbar')).toContainText('Electric piano');
+  await page.evaluate(() => window.__ghostband!.chord([60, 64, 67]));
+  await page.waitForTimeout(200);
+  await page.evaluate(() => window.__ghostband!.releaseAll());
+  await page.getByTestId('instrument-sound').selectOption('grand');
+  await expect(page.locator('.statusbar')).toContainText('Salamander Grand Piano', { timeout: 20_000 });
+  expect(errors).toEqual([]);
+});

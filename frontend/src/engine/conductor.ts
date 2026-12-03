@@ -15,7 +15,7 @@ import type { MatchResult } from './adaptive/matcher';
 import { WebAudioEngine } from './audio/engine';
 import type { BandEngine } from './audio/types';
 import { getSharedAudioContext, reportLatency, type LatencyHint, type LatencyReport } from './instrument/context';
-import { createPiano } from './instrument/piano';
+import { createElectricPiano, createPiano } from './instrument/piano';
 import type { Instrument } from './instrument/types';
 import { createNoteBus, attachBlurRelease, type NoteBus } from '../services/input/bus';
 import { createKeyboardInput, type KeyboardInput } from '../services/input/keyboard';
@@ -65,6 +65,7 @@ export interface ConductorSnapshot {
   latency: LatencyReport | null;
   octave: number;
   decodedMB: number | null;
+  loop: { start: number; end: number } | null;
 }
 
 export interface ConductorOptions {
@@ -99,6 +100,7 @@ export class Conductor {
   private trackState: TrackView[];
   private ghostId: string | null;
   private ghostGuide = 0;
+  private instrumentVolume = 0.85;
 
   constructor(manifest: SessionManifest, opts: ConductorOptions) {
     this.manifest = manifest;
@@ -237,6 +239,10 @@ export class Conductor {
   setRelaxed(relaxed: boolean) {
     this.dispatch({ type: 'setRelaxed', relaxed, at: now() });
   }
+  /** Practice loop (song seconds), or null to clear. */
+  setLoop(loop: { start: number; end: number } | null) {
+    this.dispatch({ type: 'setLoop', loop, at: now() });
+  }
 
   // ------------------------------------------------------------------ mixer
 
@@ -263,7 +269,22 @@ export class Conductor {
     this.update({});
   }
   setInstrumentVolume(v: number) {
+    this.instrumentVolume = v;
     this.piano?.setVolume(v);
+  }
+  /** Swap the player's sound. The old instrument releases its notes first, so nothing sticks. */
+  async setInstrumentSound(sound: 'grand' | 'electric') {
+    const ctx = this.engine?.context;
+    if (!ctx || this.disposed) return;
+    const old = this.piano;
+    this.bus.releaseAll('all', 'manual', now());
+    const next = sound === 'electric' ? createElectricPiano(ctx) : createPiano(ctx);
+    next.setVolume(this.instrumentVolume);
+    this.piano = next;
+    old?.dispose();
+    await next.load();
+    if (this.disposed || this.piano !== next) return;
+    this.update({ instrument: { name: next.name, voice: next.voice } });
   }
 
   private patchTrack(id: string, patch: Partial<TrackView>) {
@@ -413,6 +434,7 @@ export class Conductor {
       latency,
       octave,
       decodedMB,
+      loop: a.loop,
     };
   }
 

@@ -47,6 +47,7 @@ export function Transport({ conductor, snap }: { conductor: Conductor; snap: Con
           <span className="readout-num">{conductor.manifest.key.label}</span>
         </div>
       )}
+      <LoopButton conductor={conductor} snap={snap} />
       <div className="spacer" />
       <div className="modes-switch" role="radiogroup" aria-label="Mode">
         {MODES.map((m) => (
@@ -82,3 +83,28 @@ const StopIcon = () => (
     <rect x="5" y="5" width="10" height="10" rx="1" fill="currentColor" />
   </svg>
 );
+
+/** Loop the phrase under the playhead: from one beat before the current chord through four chords. */
+function LoopButton({ conductor, snap }: { conductor: Conductor; snap: ConductorSnapshot }) {
+  const on = snap.loop !== null;
+  const toggle = () => {
+    if (on) return conductor.setLoop(null);
+    const m = conductor.manifest;
+    const chords = m.chords.filter((c) => c.label !== 'N');
+    if (chords.length === 0) return;
+    const pos = conductor.getPosition();
+    let i = chords.findIndex((c) => c.end > pos);
+    if (i < 0) i = chords.length - 1;
+    const last = chords[Math.min(chords.length - 1, i + 3)]!;
+    const beat = m.tempoBpm ? 60 / m.tempoBpm : 0.6;
+    conductor.setLoop({ start: Math.max(0, chords[i]!.start - beat), end: last.end });
+  };
+  return (
+    <button className={`btn btn-quiet btn-sm loop-btn ${on ? 'on' : ''}`} onClick={toggle} aria-pressed={on} disabled={snap.load.kind !== 'ready'} data-testid="loop" title="Loop the next four chords">
+      <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+        <path d="M4 8a4 4 0 0 1 4-4h6l-2-2m2 2-2 2M16 12a4 4 0 0 1-4 4H6l2 2m-2-2 2-2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {on && snap.loop ? `Loop ${formatTime(snap.loop.start)}–${formatTime(snap.loop.end)}` : 'Loop phrase'}
+    </button>
+  );
+}

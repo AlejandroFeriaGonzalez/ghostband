@@ -15,6 +15,7 @@ export interface GhostbandHandle {
     outcomes: (string | null)[];
     held: number[];
     contextState: string | null;
+    loop: { start: number; end: number } | null;
   };
   noteOn(midi: number, velocity?: number): void;
   noteOff(midi: number): void;
@@ -54,6 +55,7 @@ export function installDebugHandle(c: Conductor): () => void {
         liveMatch: s.liveMatch,
         outcomes: [...s.outcomes],
         held: [...snap.held],
+        loop: s.loop,
         contextState: (c as unknown as { engine?: { context: AudioContext } }).engine?.context.state ?? null,
       };
     },

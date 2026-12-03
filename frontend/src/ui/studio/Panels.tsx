@@ -215,6 +215,13 @@ export function SettingsPanel({ conductor, snap, onClose }: { conductor: Conduct
       <section>
         <h3>Your instrument</h3>
         <label className="field">
+          <span>Sound</span>
+          <select defaultValue={snap.instrument?.name === 'Electric piano' ? 'electric' : 'grand'} onChange={(e) => void conductor.setInstrumentSound(e.target.value as 'grand' | 'electric')} data-testid="instrument-sound">
+            <option value="grand">Grand piano (Salamander samples)</option>
+            <option value="electric">Electric piano (FM synth)</option>
+          </select>
+        </label>
+        <label className="field">
           <span>Piano volume</span>
           <input type="range" min={0} max={1} step={0.01} defaultValue={0.85} onChange={(e) => conductor.setInstrumentVolume(Number(e.target.value))} />
         </label>

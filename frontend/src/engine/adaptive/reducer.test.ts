@@ -235,3 +235,40 @@ describe('adaptive reducer: edge cases', () => {
     expect(h.state.held).toEqual({});
   });
 });
+
+describe('adaptive reducer: practice loop', () => {
+  it('wraps to the loop start without stopping, re-arms its checkpoints, and never waits at the loop end', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.countIn();
+    // Loop F..C (2 s - 6 s), starting one beat early so the F window is open at the wrap.
+    h.send({ type: 'setLoop', loop: { start: 1.5, end: 6 }, at: h.now });
+    for (const [t, chord] of [[2, F], [4, C]] as const) {
+      h.advanceTo(t - 0.1);
+      h.chord([...chord]);
+      h.advance(0.05);
+      h.releaseAll();
+    }
+    h.advanceTo(5.99);
+    h.advance(0.05);
+    expect(h.band.playing).toBe(true);
+    expect(h.band.position).toBeLessThan(2);
+    expect(h.state.outcomes[1]).toBeNull(); // re-armed for the next pass
+    expect(h.state.stats.onTime).toBe(2); // F and C in time (Am was the count-in: afterWait)
+    // Second pass: miss F and the band waits at 2.0 as usual.
+    h.advanceTo(2.25);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    expect(h.band.position).toBe(2);
+    expect(h.effects.filter((e) => e.type === 'pauseBand' && e.checkpointIndex === 3)).toHaveLength(0);
+  });
+
+  it('clearing the loop lets the song continue', () => {
+    const h = new Harness(PROGRESSION, BEATS, 'jam');
+    h.play();
+    h.send({ type: 'setLoop', loop: { start: 0, end: 2 }, at: h.now });
+    h.advance(2.5);
+    expect(h.band.position).toBeLessThan(1);
+    h.send({ type: 'setLoop', loop: null, at: h.now });
+    h.advance(2.5);
+    expect(h.band.position).toBeGreaterThan(2.5);
+  });
+});

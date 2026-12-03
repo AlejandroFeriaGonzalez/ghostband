@@ -1,0 +1,112 @@
+# Implementation Plan
+
+- [x] 1. Pure transport and mixing math
+  - [x] 1.1 `transport.ts`: positionAt, startAt, pauseAt, seekTo, stopAt, hasEnded, all from a passed-in context time
+    - Covered by transport.test.ts 'starts paused at 0', 'advances with the context clock after the lookahead', 'pause freezes the position read at call time; stop rewinds', 'seek clamps and keeps play state'
+    - _Requirements: 2.1, 2.3, 2.4, 2.5_
+  - [x] 1.2 Write property tests for the transport
+    - **Property 1: Monotonic position**, **Property 2: Pause freezes the position**, **Property 3: Seek clamps**, **Property 4: Start lands on the requested offset**
+    - **Validates: Requirements 1.2, 2.1, 2.2, 2.3, 2.4**
+    - Covered by transport.test.ts 'position is monotonic non-decreasing while playing', 'pause freezes the position', 'seek clamps to [0, duration] whether playing or paused', 'positionAt(startAt(from), when) === clamped from'
+    - _Requirements: 2.1, 2.2, 2.3, 2.4_
+  - [x] 1.3 `mixing.ts`: squared volume curve, mute, solo beats mute
+    - Covered by transport.test.ts 'uses a squared perceptual curve, clamped', 'mutes muted tracks when nothing is soloed', 'only soloed tracks are audible when any track is soloed', 'solo beats mute'
+    - _Requirements: 4.1, 4.2, 4.3_
+  - [x] 1.4 Write property test for mixer gains
+    - **Property 5: Gains stay in range**
+    - **Validates: Requirements 4.1, 4.4**
+    - Covered by transport.test.ts 'gains are always within [0, 1]'
+    - _Requirements: 4.4_
+
+- [ ] 2. `WebAudioEngine` (band engine)
+  - [x] 2.1 Per-track gains on a band bus; fresh sources with one `when` and one `offset` on every start; never restart a node
+    - Covered by engine.test.ts 'loads tracks into per-track gains on a band bus', 'starts every source with the same when and offset, then follows the context clock', 'resume creates fresh nodes and never restarts old ones'
+    - _Requirements: 1.1, 1.2, 1.3_
+  - [x] 2.2 Schedule starts after a running fade-out; resume a suspended context first; cancel a pending play on pause
+    - Covered by engine.test.ts 'a start right after a pause is scheduled after the fade-out ends', 'resumes a suspended context before starting', 'a pause during context.resume() cancels the pending play'
+    - _Requirements: 1.4, 1.5_
+  - [x] 2.3 Click-free pause, seek, stop, reload and dispose
+    - Covered by engine.test.ts 'pause ramps the bus to 0, stops sources at the ramp end and freezes position', 'seek while playing restarts all tracks at t; seek while paused only moves the offset', 'stop pauses and rewinds to 0', 'a load or dispose right after a pause waits for the fade-out before disconnecting', 'dispose fades, stops and disconnects without closing the context'
+    - Audible absence of clicks is judged by ear only
+    - _Requirements: 2.5, 3.1, 3.2, 3.3, 3.4_
+  - [x] 2.4 End of song: `isPlaying` false at the end, `play()` restarts from 0
+    - Covered by engine.test.ts 'reaching the end stops isPlaying; play() starts again from 0' and smoke.spec.ts 'end of song: playback completes, and play again restarts from the top'
+    - _Requirements: 2.6_
+  - [x] 2.5 Mixer changes applied with `setTargetAtTime`
+    - Covered by engine.test.ts 'applies mute/solo/volume with setTargetAtTime'; mute through the UI covered by smoke.spec.ts 'studio in Jam: play advances the clock, pause freezes it, seek moves it, mute toggles'
+    - _Requirements: 4.5_
+  - [x] 2.6 Specific load errors for fetch failures and mismatched stems
+    - Covered by engine.test.ts 'rejects stems of different length with a specific error', 'reports fetch failures with the track id'
+    - _Requirements: 5.1, 5.3_
+  - [ ] 2.7 Unit tests for the `decode` error path and for `decodedBytes()`
+    - Code exists; not tested. The 122.3 MB decoded-size figure in docs/DECISIONS.md was measured in headless Chromium, not asserted by a test
+    - _Requirements: 5.2, 5.4_
+  - [x] 2.8 Real engine in Chromium: play advances, pause freezes, seek moves
+    - Covered by smoke.spec.ts 'studio in Jam: play advances the clock, pause freezes it, seek moves it, mute toggles'
+    - _Requirements: 1.2, 2.1, 2.3, 2.4_
+
+- [x] 3. Shared AudioContext and latency
+  - [x] 3.1 One lazy shared context, interactive hint by default, new hint only after closing
+    - Covered by context.test.ts 'creates one context lazily with the interactive hint by default', 'a new hint takes effect only after closing the context'
+    - _Requirements: 6.1, 6.2_
+  - [x] 3.2 Report base and output latency as given, `null` when missing
+    - Covered by context.test.ts 'reports measured latencies and null when the browser gives none'
+    - _Requirements: 6.3_
+
+- [ ] 4. Piano instrument
+  - [x] 4.1 Self-hosted Salamander subset with attribution; synth until loaded and on failure; `load()` always resolves
+    - Covered by piano.test.ts 'builds the sample URL map for the downloaded files', 'plays the synth until samples load, then switches to the sampler', 'falls back to the synth when samples fail, and load() still resolves', 'synth piano never loads samples; setVolume ramps its own bus'
+    - _Requirements: 7.1, 7.2_
+  - [x] 4.2 Velocity curve, velocity 0 as note-off, re-strike damping, release of every voice
+    - Covered by piano.test.ts 'maps velocity on a squared curve with a floor', 're-striking a held key damps the previous strike; velocity 0 is a note-off', 'releaseAll releases every voice', 'synth releaseAll releases each sounding note individually (PolySynth.releaseAll alone does not mark voices released)'
+    - _Requirements: 7.3, 7.4, 7.5_
+  - [ ] 4.3 Verify the piano keeps sounding while the band is paused or waiting
+    - Code: the piano has its own bus (`createBus` in piano.ts) separate from the band bus. No automated test plays a note during a band pause and checks the output; checked by ear only
+    - _Requirements: 7.6_
+  - [ ]* 4.4 Second instrument sound (brief §10 optional list)
+    - Not built
+    - _Requirements: 7.1_
+
+- [ ] 5. Web MIDI service
+  - [x] 5.1 Pure message parsing: all channels, velocity 0 as note-off, ignore other messages
+    - Covered by webmidi.test.ts 'parses note-on and note-off on every channel', 'treats note-on with velocity 0 as note-off', 'ignores other and malformed messages'
+    - _Requirements: 8.4_
+  - [x] 5.2 Write property test for MIDI parsing
+    - **Property 6: MIDI parsing is total**
+    - **Validates: Requirements 8.4**
+    - Covered by webmidi.test.ts 'never throws and only yields notes in 0..127'
+    - _Requirements: 8.4_
+  - [x] 5.3 Status machine: unsupported, denied with message, requesting to ready with device list
+    - Covered by webmidi.test.ts 'reports unsupported when requestMIDIAccess is missing', 'reports permission denial with a message', 'goes requesting -> ready and lists devices' (fake `MIDIAccess`)
+    - _Requirements: 8.1, 8.2, 8.3_
+  - [x] 5.4 Listen to all or one input, timestamps, hot-plug, release on loss, disconnect and dispose
+    - Covered by webmidi.test.ts 'connect(null) listens to all inputs; events carry at = timeStamp / 1000', 'connect(id) listens to one input only; disconnect stops listening and releases held notes', 'hot-plug: losing the listened device releases all notes and reports it; reconnect re-attaches', 'hot-plug: a newly plugged device is picked up when listening to all; removal releases', 'dispose detaches handlers and stops events' (fake `MIDIAccess`)
+    - _Requirements: 8.5, 8.6, 8.7, 8.8_
+  - [ ] 5.5 Device picker in settings
+    - Code: `SettingsPanel` in `ui/studio/Panels.tsx` (`data-testid="midi-device"`). No automated test; it only renders when MIDI is `ready`, which never happens in the headless test browser
+    - _Requirements: 8.9_
+  - [ ] 5.6 Real Web MIDI adapter in a real browser
+    - Only unit-tested with a fake `MIDIAccess`; never exercised against the browser's real `navigator.requestMIDIAccess` with a device
+    - _Requirements: 8.10_
+  - [ ] 5.7 Hardware test with a physical Arturia MiniLab 3
+    - Manual, human-only (docs/HUMAN_CHECKLIST.md item; that file does not exist yet)
+    - _Requirements: 8.10_
+
+- [x] 6. Computer keyboard, on-screen keys and the note bus
+  - [x] 6.1 Home-row mapping by physical key code with Z/X octave shift, C2 to C6 reachable
+    - Covered by input.test.ts 'maps the home row from C of the chosen octave', 'covers C2..C6 within the octave range and clamps out-of-range octaves'
+    - _Requirements: 9.1_
+  - [x] 6.2 Write test for distinct keyboard notes
+    - **Property 7: Distinct keyboard notes**
+    - **Validates: Requirements 9.1**
+    - Covered by input.test.ts 'every mapped key gives a distinct note' (exhaustive example test)
+    - _Requirements: 9.1_
+  - [x] 6.3 Ignore repeat, form fields and modifier shortcuts; release at the original pitch after an octave change; release on blur and Meta
+    - Covered by input.test.ts 'plays and releases notes with fixed velocity, ignoring key repeat', 'ignores typing in form fields and modifier shortcuts', 'Z/X shift the octave within range; held notes release at their original pitch', 'releasing Cmd (Meta) releases every held note (macOS swallows those keyups)', 'window blur releases every held note; dispose removes listeners'
+    - _Requirements: 9.2, 9.3, 9.4_
+  - [x] 6.4 NoteBus: per-source holds, releaseAll expansion, blur release, listener isolation
+    - Covered by input.test.ts 'forwards notes and tracks holds per source', 'expands releaseAll into noteOffs for that source only, then forwards releaseAll', 'attachBlurRelease releases every source on blur; a throwing listener does not block others'
+    - _Requirements: 9.5, 9.6_
+  - [x] 6.5 On-screen piano emits through the NoteBus
+    - Covered by hero.spec.ts 'Adaptive: MIDI disconnect while waiting keeps waiting and shows a hint; on-screen keys still work' (clicks A, C, E with the real mouse and the band recognises Am)
+    - _Requirements: 9.7_

@@ -1,0 +1,142 @@
+# Implementation Plan
+
+- [x] 1. Chord matcher (`engine/adaptive/matcher.ts`)
+  - [x] 1.1 Pitch-class matching with none / incomplete / correct / incorrect, fresh-note rule and relaxed mode
+    - Covered by matcher.test.ts 'root position triad is correct', 'inversion in another octave is correct', 'two of three notes is incomplete', 'a foreign pitch class is incorrect even with the full triad', 'no notes is none', 'stale notes (all struck before the window opened) are none', 'one fresh note plus held stale notes can complete the chord', 'relaxed mode accepts root + third'
+    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7_
+  - [x] 1.2 Evidence = held notes plus notes struck in the last 400 ms, latest strike wins
+    - Covered by matcher.test.ts 'includes held notes and notes struck within the evidence window', 'keeps the latest strike time for a repeated note'
+    - _Requirements: 1.8_
+  - [x] 1.3 Write property test for octave invariance
+    - **Property 1: Octave invariance**
+    - **Validates: Requirements 1.1**
+    - Covered by matcher.test.ts 'P1: result is unchanged by octave shifts of any note'
+    - _Requirements: 1.1_
+  - [x] 1.4 Write property test for order and duplicate invariance
+    - **Property 2: Order and duplicate invariance**
+    - **Validates: Requirements 1.1**
+    - Covered by matcher.test.ts 'P2: result is unchanged by note order (inversions) and duplicated notes'
+    - _Requirements: 1.1_
+  - [x] 1.5 Write property test for foreign pitch classes
+    - **Property 3: Foreign pitch classes are never correct**
+    - **Validates: Requirements 1.4**
+    - Covered by matcher.test.ts 'P3: evidence containing a foreign pitch class is never correct'
+    - _Requirements: 1.4_
+  - [x] 1.6 Write property test for full voicings
+    - **Property 4: Any full voicing is correct**
+    - **Validates: Requirements 1.3**
+    - Covered by matcher.test.ts 'P4: any voicing covering all three pitch classes (and nothing else) is correct'
+    - _Requirements: 1.3_
+  - [x] 1.7 Write property test for stale evidence
+    - **Property 5: Stale evidence is none**
+    - **Validates: Requirements 1.6**
+    - Covered by matcher.test.ts 'P5: with no note struck after the window opened, the result is none'
+    - _Requirements: 1.6_
+
+- [x] 2. Checkpoints (`engine/adaptive/checkpoints.ts`)
+  - [x] 2.1 Supported, confident triads that differ from the previous chord or follow a gap; window one beat early
+    - Covered by checkpoints.test.ts 'creates one checkpoint per chord change with a window one beat early', 'repeated identical chords are not a new checkpoint', 'the same chord returning after an unsupported gap is a checkpoint again'
+    - _Requirements: 2.1, 2.2, 2.4_
+  - [x] 2.2 Uncertain and "N" segments are never checkpoints; targets carry the triad
+    - Covered by checkpoints.test.ts 'uncertain segments are never checkpoints, and the next confident chord follows a gap', 'targets carry the right pitch classes'
+    - _Requirements: 2.3, 2.5_
+  - [x] 2.3 Learn judging window ends where the next window opens
+    - Covered by checkpoints.test.ts 'learn judging window ends where the next window opens'
+    - _Requirements: 2.6_
+
+- [x] 3. Adaptive waiting and resume (`engine/adaptive/reducer.ts`)
+  - [x] 3.1 First chord counts the band in; a missed change plays 200 ms of grace, fades over 30 ms, jumps back to the change and waits
+    - Covered by reducer.test.ts 'first chord: pressing play waits at once; playing it counts the band in', 'chord change missed: band plays 200 ms of grace, fades, jumps back to the change and waits'
+    - _Requirements: 3.2, 3.7_
+  - [x] 3.2 Wrong chord keeps waiting; right chord recognises, holds 150 ms and resumes from the exact change with a 60 ms fade-in
+    - Covered by reducer.test.ts 'wrong chord keeps waiting; right chord resumes from the exact change'
+    - _Requirements: 3.3, 3.4_
+  - [x] 3.3 Playing in time never stops the band; a chord played before the window must be re-struck
+    - Covered by reducer.test.ts 'playing in time inside the window never stops the band', 'a chord played before the window opens does not count (must be re-struck)'
+    - _Requirements: 3.1, 3.8_
+  - [x] 3.4 Write property test for leaving the waiting state
+    - **Property 7: Waiting ends only for a reason**
+    - **Validates: Requirements 3.4, 3.5**
+    - Covered by reducer.property.test.ts 'P7: the band never leaves WAITING_FOR_CHORD without a correct match, a skip, a seek, a pause, a stop or a mode change'
+    - _Requirements: 3.5_
+  - [x] 3.5 Write property test for one pause per checkpoint
+    - **Property 8: At most one pause per checkpoint per pass**
+    - **Validates: Requirements 3.6**
+    - Covered by reducer.property.test.ts 'P8: a checkpoint causes at most one pause per pass'
+    - _Requirements: 3.6_
+  - [x] 3.6 Write property test for the resume position
+    - **Property 9: Resume at the checkpoint time**
+    - **Validates: Requirements 3.4, 7.7, 7.8**
+    - Covered by reducer.property.test.ts 'P9: after a wait, the band resumes exactly at the checkpoint time'
+    - _Requirements: 3.4_
+
+- [x] 4. Learn and Jam
+  - [x] 4.1 Learn: hit, incomplete, wrong and missed per chord; stats for accuracy; band never pauses
+    - Covered by reducer.test.ts 'Learn: hit, incomplete and wrong feedback per chord'
+    - _Requirements: 4.1, 4.2, 4.3, 4.4_
+  - [x] 4.2 Write property test for Jam and Learn never waiting
+    - **Property 10: Jam and Learn never wait**
+    - **Validates: Requirements 4.1, 5.1**
+    - Covered by reducer.property.test.ts 'P10: Jam and Learn never pause the band for a chord'
+    - _Requirements: 4.1, 5.1_
+  - [x] 4.3 Learn in the running app: guidance and feedback without pausing
+    - Covered by smoke.spec.ts 'Learn: guidance and per-chord feedback without ever pausing the band'
+    - _Requirements: 4.1, 4.2, 4.3_
+
+- [x] 5. Pure, deterministic state machine
+  - [x] 5.1 Eight states, immutable input state, time only from events, `stateErrors` invariants
+    - Covered by reducer.property.test.ts 'P6: random event sequences never produce an invalid state' and 'generator sanity: random scenarios do reach waiting, recognition and resume'
+    - _Requirements: 6.1, 6.2, 6.3_
+  - [x] 5.2 Write property test for invalid states
+    - **Property 6: No invalid states**
+    - **Validates: Requirements 6.1, 6.3**
+    - Covered by reducer.property.test.ts 'P6: random event sequences never produce an invalid state'
+    - _Requirements: 6.3_
+  - [x] 5.3 Enforce purity of `engine/adaptive` with ESLint restricted imports and globals
+    - Covered by `npm run lint` (eslint.config.js rule block for `src/engine/adaptive/**/*.ts`; passed)
+    - _Requirements: 6.4_
+
+- [x] 6. Edge cases from brief §6
+  - [x] 6.1 Held notes across a change; consecutive chords sharing notes; the same chord after a gap
+    - Covered by reducer.test.ts 'held notes across a change: holding Am then releasing A while adding F works', 'consecutive chords sharing notes: stale shared notes alone never resolve', 'the same chord returning after a gap is waited for again'
+    - _Requirements: 7.1, 7.2, 7.3_
+  - [x] 6.2 Seek while waiting; manual pause while waiting
+    - Covered by reducer.test.ts 'seeking while waiting drops evidence and recomputes the next checkpoint', 'manual pause while waiting, then play, waits again at the same checkpoint'
+    - _Requirements: 7.4, 7.5_
+  - [x] 6.3 MIDI disconnect while waiting
+    - Covered by reducer.test.ts 'MIDI disconnect while waiting: keeps waiting, shows a hint, other input still works' and hero.spec.ts 'Adaptive: MIDI disconnect while waiting keeps waiting and shows a hint; on-screen keys still work' (disconnect simulated through `window.__ghostband.simulateDisconnect`, not a real device)
+    - _Requirements: 7.6_
+  - [x] 6.4 Skip while waiting and while playing
+    - Covered by reducer.test.ts 'skip while waiting resumes from the change; skip while playing prevents the wait' and hero.spec.ts 'Adaptive: playing in time never stops the band; skip always works'
+    - _Requirements: 7.7_
+  - [x] 6.5 Mode switches mid-song
+    - Covered by reducer.test.ts 'switching to Learn while waiting resumes the band; Learn never pauses', 'switching to Adaptive mid-song starts waiting at the next change'
+    - _Requirements: 7.8_
+  - [x] 6.6 End of song and restart; velocity-0 note-on
+    - Covered by reducer.test.ts 'end of song completes; play again restarts from the top', 'note-on with velocity 0 is a note-off'
+    - _Requirements: 7.9, 7.10_
+
+- [ ] 7. Conductor and test handle (`engine/conductor.ts`, `ui/debugHandle.ts`)
+  - [x] 7.1 10 ms tick from the audio clock, effects applied to the band engine, end-of-song detection
+    - Covered by hero.spec.ts 'Adaptive: the band waits for the right chord and resumes from the checkpoint' and smoke.spec.ts 'end of song: playback completes, and play again restarts from the top'. No unit test of the conductor itself
+    - _Requirements: 8.1, 8.3_
+  - [ ] 7.2 Notes reach the piano before the reducer, so the player sounds while the band waits
+    - Code: `Conductor.onNote` calls `piano.noteOn` before `dispatch`. No automated test checks that the piano sounds during a wait; verified by ear only
+    - _Requirements: 8.2_
+  - [x] 7.3 `window.__ghostband` in dev and test builds
+    - Used by every e2e test (helpers.ts `gb()`), so its presence in the test build is covered
+    - _Requirements: 8.4_
+  - [ ] 7.4 Verify `window.__ghostband` is absent from the production build
+    - Code: `installDebugHandle` returns early when `PROD && MODE === 'production'`. No test builds in production mode and checks for the handle
+    - _Requirements: 8.4_
+  - [x] 7.5 Hero e2e: wait at the change, hold position, keep waiting on a wrong chord, resume from the checkpoint on the right chord
+    - Covered by hero.spec.ts 'Adaptive: the band waits for the right chord and resumes from the checkpoint' (passed in the Playwright run for this spec)
+    - _Requirements: 8.5, 3.2, 3.3, 3.4, 3.7_
+
+- [ ] 8. Relaxed-matching toggle (brief §10 optional item, built)
+  - [x] 8.1 Relaxed matcher option: root plus third is enough
+    - Covered by matcher.test.ts 'relaxed mode accepts root + third'
+    - _Requirements: 1.7_
+  - [ ] 8.2 Test the `setRelaxed` reducer event and the settings checkbox (`data-testid="relaxed"`)
+    - Code exists (`reduce` case `setRelaxed`, `SettingsPanel` checkbox). No test covers the wiring
+    - _Requirements: 1.7_

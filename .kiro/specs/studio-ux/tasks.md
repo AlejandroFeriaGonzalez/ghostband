@@ -1,0 +1,122 @@
+# Implementation Plan
+
+- [ ] 1. Landing page (`ui/Landing.tsx`)
+  - [x] 1.1 Tagline heading and "Try the demo" action
+    - Covered by smoke.spec.ts 'landing: tagline, demo action and an honest no-backend note' (tagline heading, `try-demo` visible)
+    - _Requirements: 1.1, 1.2_
+  - [x] 1.2 Honest no-backend note: upload disabled, demo pointed to, `npm run backend` / `npm run dev` shown
+    - Covered by smoke.spec.ts 'landing: tagline, demo action and an honest no-backend note'
+    - _Requirements: 1.3_
+  - [ ] 1.3 Mode cards, drag and drop, client-side file type and size errors, connected-backend summary
+    - Code exists (`Landing.tsx` mode cards, `onDrop`, `accept()`, `BackendNote`); no test asserts them. The connected state is only exercised by the opt-in pipeline.spec.ts, which was skipped
+    - _Requirements: 1.1, 1.2, 1.4, 1.5_
+
+- [ ] 2. Processing page (`ui/Processing.tsx`)
+  - [ ] 2.1 Real stages from the backend, upload percentage from measured bytes, indeterminate bars with elapsed seconds, measured stage durations
+    - Code exists. Only frontend/e2e/pipeline.spec.ts exercises it (asserts an active real stage label); that test is opt-in and was skipped in the run for this spec. docs/screenshots/processing.png exists from an earlier run
+    - _Requirements: 2.1, 2.2, 2.3, 2.5_
+  - [ ] 2.2 Specific error with Retry, Back and "Try the demo instead"
+    - Code exists; no frontend test covers the failure path (the backend side is covered by test_api.py `test_failure_is_specific_and_retryable`)
+    - _Requirements: 2.4_
+
+- [ ] 3. Studio layout and transport (`ui/Studio.tsx`, `ui/studio/*`)
+  - [x] 3.1 "Prepared demonstration" badge, play/pause with the clock from the audio engine, mode switch
+    - Covered by smoke.spec.ts 'studio in Jam: play advances the clock, pause freezes it, seek moves it, mute toggles' (badge text, `play`, position from the engine) and hero.spec.ts (`mode-adaptive`). Song name, BPM, key and MIDI chip are verified only by screenshot review
+    - _Requirements: 3.1, 3.2_
+  - [x] 3.2 Stem rows with mute toggles
+    - Covered by smoke.spec.ts 'studio in Jam: ...' (`mute-drums` aria-pressed toggles)
+    - _Requirements: 3.3_
+  - [ ] 3.3 Waveforms on canvas from peaks, chord lane, ruler, playhead; solo and volume through the UI
+    - Code exists (`Tracks.tsx`). Verified only by screenshot review of docs/screenshots/studio-*.png; solo and volume through the UI are untested (the engine side is unit-tested in audio-midi-core)
+    - _Requirements: 3.3_
+  - [ ] 3.4 Click on the timeline to seek
+    - Code exists (`onSeek`); e2e seeks through `window.__ghostband.seek`, never by clicking, so this is untested
+    - _Requirements: 3.4_
+  - [ ] 3.5 Chord strip with previous, current, next, outcomes and "uncertain"
+    - Code exists (`ChordStrip.tsx`). Verified only by screenshot review; no test asserts the strip's classes or tags
+    - _Requirements: 3.5_
+  - [x] 3.6 Status bar running accuracy
+    - Covered by smoke.spec.ts 'Learn: guidance and per-chord feedback without ever pausing the band' (`accuracy` contains "% on time")
+    - _Requirements: 5.4_
+  - [ ] 3.7 Status bar instrument name ("(synth)" for the fallback) and current chord
+    - Code exists (`StatusBar`); verified only by screenshot review
+    - _Requirements: 3.6_
+  - [ ] 3.8 Keyboard shortcuts (Space, right arrow, 1 2 3)
+    - Code exists (`useStudioShortcuts`); no test
+    - _Requirements: 3.7_
+  - [ ] 3.9 Stem load error with Retry
+    - Code exists; no test
+    - _Requirements: 3.8_
+
+- [ ] 4. Ghost track
+  - [x] 4.1 Default ghost is the keys stem in the demo, labelled "your part"
+    - Covered by smoke.spec.ts 'studio in Jam: ...' (`strip-keys` contains "your part") and, for uploads, pipeline.spec.ts (`strip-other`, opt-in, skipped in this run)
+    - _Requirements: 4.1, 4.2_
+  - [ ] 4.2 Ghost guide slider at 0 by default, gain = guide × volume, "Play this" / "Return", translucent drawing
+    - Code exists (`Conductor.setGhost`, `setGhostGuide`, `applyMix`; `.is-ghost` styles). No test checks the ghost gain or the part switch; translucency verified only by screenshot review
+    - _Requirements: 4.2, 4.3, 4.4_
+
+- [ ] 5. Guidance in Learn and Adaptive
+  - [x] 5.1 Target chord name shown in guided modes
+    - Covered by smoke.spec.ts 'Learn: guidance and per-chord feedback without ever pausing the band' (`target-chord` = "Am") and hero.spec.ts (`waiting-chord` = "F")
+    - _Requirements: 5.1_
+  - [ ] 5.2 Target keys purple, held keys green or orange-red, live match text, C2 to C6 piano with C labels
+    - Code exists (`Piano.tsx`, `computeGuidance`). Verified only by screenshot review (docs/screenshots/studio-learn.png, studio-adaptive-wrong.png); no test asserts key classes
+    - _Requirements: 5.1, 5.2, 5.3, 5.5_
+
+- [ ] 6. The waiting state
+  - [x] 6.1 "Your band is waiting for you." with the expected chord and a Skip button
+    - Covered by hero.spec.ts 'Adaptive: the band waits for the right chord and resumes from the checkpoint' (`waiting-banner` text, `waiting-chord` = "F") and 'Adaptive: playing in time never stops the band; skip always works' (`skip` button)
+    - _Requirements: 6.1_
+  - [x] 6.2 Disconnect hint in the banner
+    - Covered by hero.spec.ts 'Adaptive: MIDI disconnect while waiting keeps waiting and shows a hint; on-screen keys still work'
+    - _Requirements: 6.4_
+  - [ ] 6.3 Dim and breathing tracks, highlighted playhead, listening dots, "Keep going." / "Not that one." hints, green "There it is." confirmation
+    - Code exists (`WaitingBanner`, `.tracks.is-waiting` with `band-breathe`, `.waiting.is-recognized`). Visual design verified only by screenshot review of docs/screenshots/studio-adaptive-waiting.png, studio-adaptive-wrong.png and studio-adaptive-recognized.png; no automated test asserts it
+    - _Requirements: 6.2, 6.3, 6.5_
+
+- [ ] 7. Settings panel
+  - [ ] 7.1 MIDI state and device picker, relaxed matching, latency mode with reported latencies, decoded size, piano volume, keyboard help
+    - Code exists (`SettingsPanel`). Verified only by screenshot review of docs/screenshots/studio-settings.png (headless Chromium shows "MIDI blocked", so the device picker is never rendered in tests); no test exercises the controls
+    - _Requirements: 7.1, 7.2, 7.3_
+
+- [ ] 8. Visual design
+  - [ ] 8.1 Dark theme, one purple accent, stem colours, self-hosted fonts, no modal dialogs
+    - Code exists (`styles.css`, `@fontsource-variable/*`). Verified only by screenshot review. Note: `--stem-keys` and `--stem-other` are the same colour, and `guitar` maps to the "other" colour, so a six-stem upload shows piano, other and guitar in one colour. The waiting banner is a non-blocking overlay card over the tracks, not a dialog
+    - _Requirements: 8.1, 8.2_
+  - [ ] 8.2 Reduced motion
+    - Code exists (`@media (prefers-reduced-motion: reduce)` in styles.css); no test emulates reduced motion
+    - _Requirements: 8.3_
+  - [x] 8.3 No console errors on the tested screens
+    - Covered by every test in smoke.spec.ts and hero.spec.ts (`expect(errors).toEqual([])`)
+    - _Requirements: 8.4_
+  - [ ] 8.4 Screenshot review at 1440×900 of landing, processing, each mode and the waiting state
+    - screenshots.spec.ts exists (opt-in, `SCREENSHOTS=1`) and docs/screenshots/ holds images from an earlier run. It was skipped in the run for this spec (it overwrites docs/screenshots), and the review itself is a manual judgement
+    - _Requirements: 8.4_
+
+- [ ] 9. Hosted static build
+  - [x] 9.1 Build-time API base URL and base path; demo and hero moment work with no backend
+    - Covered by the Playwright suite, which runs against `vite build --mode test` with no backend configured: smoke.spec.ts (all four tests) and hero.spec.ts (all three tests). The production-mode build and a non-root `GHOSTBAND_BASE` are not tested
+    - _Requirements: 9.1, 9.2_
+  - [ ] 9.2 GitHub Actions workflow publishing the static build to GitHub Pages with a configurable base path
+    - Not created (no `.github/` folder)
+    - _Requirements: 9.3_
+  - [ ]* 9.3 CI workflow running `npm run verify` (brief §10 optional list)
+    - Not created
+    - _Requirements: 9.1_
+
+- [ ] 10. Uploads in the studio
+  - [ ] 10.1 Open a ready upload with "Your upload" badge and the backend's stems; show Processing while not ready; specific errors otherwise
+    - Code exists (`StudioRoute`, `sessionFromStatus`). Only pipeline.spec.ts covers it (opt-in, skipped in the run for this spec)
+    - _Requirements: 10.1, 10.2, 10.3_
+
+- [ ]* 11. Optional practice features (brief §10, after `pipeline-ready`)
+  - [ ]* 11.1 Playback speed
+    - Not built
+    - _Requirements: 3.2_
+  - [ ]* 11.2 Loop a section
+    - Not built
+    - _Requirements: 3.3_
+  - [ ]* 11.3 Falling notes view
+    - Not built
+    - _Requirements: 5.1_

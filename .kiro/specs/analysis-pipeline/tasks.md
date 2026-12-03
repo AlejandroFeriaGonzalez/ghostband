@@ -1,0 +1,143 @@
+# Implementation Plan
+
+- [x] 1. Upload API and validation (`app/main.py`)
+  - [x] 1.1 Extension allow-list, size limit (streaming and Content-Length), decode check, duration bounds, empty file, unknown model
+    - Covered by test_api.py `test_rejects_bad_extension`, `test_rejects_too_big`, `test_rejects_too_long`, `test_rejects_not_audio`, `test_rejects_empty_and_unknown_model`
+    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
+  - [x] 1.2 Rejected uploads leave nothing behind
+    - Covered by test_api.py `test_rejected_uploads_leave_nothing_behind`
+    - _Requirements: 1.6_
+  - [x] 1.3 MP3 accepted; M4A converted with FFmpeg
+    - Covered by test_api.py `test_mp3_upload_is_accepted`, `test_m4a_upload_is_converted` (skips without FFmpeg; FFmpeg is installed on the dev machine and it passed)
+    - _Requirements: 1.7, 1.8_
+
+- [ ] 2. Worker, stages and status (`app/worker.py`)
+  - [x] 2.1 Stage order, `stagesDone`, measured `timings`
+    - Covered by test_api.py `test_upload_to_ready_manifest`
+    - _Requirements: 2.1, 2.2_
+  - [x] 2.2 Specific, retryable failures and the retry endpoint
+    - Covered by test_api.py `test_failure_is_specific_and_retryable` (injected "CUDA out of memory" error)
+    - _Requirements: 2.3, 2.4_
+  - [x] 2.3 Restart recovery: finished songs kept, interrupted songs failed and retryable
+    - Covered by test_api.py `test_finished_songs_survive_a_restart`, `test_interrupted_job_is_failed_and_retryable_after_restart`. Re-queueing of songs still `queued` at restart has no dedicated test
+    - _Requirements: 2.5_
+  - [ ] 2.4 Test that only one song is processed at a time
+    - Code: one worker thread reading one `queue.Queue`, and a lock in `Separator`. No test asserts the concurrency limit directly
+    - _Requirements: 2.6_
+
+- [ ] 3. Storage, caching and safe paths (`app/storage.py`)
+  - [x] 3.1 Cache key from file hash, model and analysis version; server-chosen file names only
+    - Covered by test_api.py `test_upload_to_ready_manifest` (same file cached with 200; different model gets a new id; on-disk file list checked)
+    - _Requirements: 3.1, 3.2_
+  - [x] 3.2 Strict id and stem-name patterns, traversal attempts rejected
+    - Covered by test_api.py `test_path_traversal_on_song_id_is_rejected`, `test_stem_download_and_validation`
+    - _Requirements: 3.3_
+  - [x] 3.3 Stem download as `audio/flac`; 404 for stems not in the manifest
+    - Covered by test_api.py `test_stem_download_and_validation`. The 409 response for a song that is not ready has no dedicated test
+    - _Requirements: 3.4_
+  - [x] 3.4 Delete removes the folder; later requests get 404
+    - Covered by test_api.py `test_delete`
+    - _Requirements: 3.5_
+  - [ ] 3.5 Test the 409 responses for deleting a song while it is processing and for stems of a song that is not ready
+    - Code exists in `main.py` (`delete`, `get_stem`); not tested
+    - _Requirements: 3.4, 3.5_
+  - [x] 3.6 CORS limited to configured origins; health endpoint
+    - Covered by test_api.py `test_cors_allows_configured_origin`, `test_health`
+    - _Requirements: 3.6, 3.7_
+
+- [ ] 4. Source separation (`app/separation.py`)
+  - [x] 4.1 Demucs through its Python API with soundfile I/O, model loaded once, GPU when available
+    - Covered by test_separation_slow.py `test_htdemucs_on_demo_slice_is_aligned_and_matches_sources` (real htdemucs on CUDA; slow marker, excluded from `npm run verify`; passed when run with `uv run pytest -m slow` for this spec)
+    - _Requirements: 4.2, 4.3_
+  - [x] 4.2 Truthful stem labels and the six-stem experimental warning in the manifest
+    - Covered by test_api.py `test_upload_to_ready_manifest` (labels for htdemucs; six-stem stems and "experimental" warning through the test double)
+    - _Requirements: 4.1, 4.4_
+  - [x] 4.3 Separated stems aligned and correlating with their sources on the demo mix
+    - Covered by test_separation_slow.py `test_htdemucs_on_demo_slice_is_aligned_and_matches_sources` (length and correlation > 0.8 for drums and bass on a 10 s slice); full-mix lag 0 and correlations 0.992 / 0.972 measured by `scripts/measure_pipeline.py` (docs/measurements/pipeline.md)
+    - _Requirements: 4.6_
+  - [ ] 4.4 Test that unequal stem lengths fail the song as non-retryable
+    - Code exists in `Worker.process`; not tested
+    - _Requirements: 4.5_
+  - [ ] 4.5 Run `htdemucs_6s` on real audio
+    - Never run for real; only exercised through the test double. The frontend also offers no way to choose it (the API accepts `model=htdemucs_6s`)
+    - _Requirements: 4.1_
+
+- [ ] 5. Rhythm analysis
+  - [x] 5.1 Beat tracking on the mix and tempo from a line fit
+    - Covered by test_analysis.py `test_tempo_from_beats_is_exact_and_tolerates_a_missed_beat`, `test_rhythm_on_click_track`
+    - _Requirements: 5.1_
+  - [x] 5.2 Write property test for tempo robustness
+    - **Property 4: Tempo is robust to jitter and missed beats**
+    - **Validates: Requirements 5.1, 5.2**
+    - Covered by test_analysis.py `test_tempo_from_jittered_beats_with_gaps` (Hypothesis, 200 examples; regression for an 82.9 BPM result on the 84 BPM demo)
+    - _Requirements: 5.2_
+  - [x] 5.3 Silence is reported as uncertain (no tempo, no beats, a warning)
+    - Covered by test_analysis.py `test_rhythm_on_silence_reports_uncertainty`
+    - _Requirements: 5.3_
+  - [ ] 5.4 Test the irregular-beat and too-few-beats warnings
+    - Code exists in `analyse_rhythm`; not tested
+    - _Requirements: 5.4_
+
+- [ ] 6. Chord recognition
+  - [x] 6.1 Templates for 24 triads plus N; emissions for silence and flat chroma; Viterbi smoothing
+    - Covered by test_analysis.py `test_state_labels_use_project_spelling`, `test_templates_pick_the_right_triad_from_clean_chroma`, `test_emissions_silence_and_flat_chroma_are_no_chord`, `test_viterbi_removes_a_single_noisy_step`
+    - _Requirements: 6.2, 6.3_
+  - [x] 6.2 Segment building: merge repeats, absorb short flickers, reject bad input
+    - Covered by test_analysis.py `test_short_flicker_is_absorbed_into_longer_neighbour`, `test_build_segments_rejects_bad_input`
+    - _Requirements: 6.3_
+  - [x] 6.3 Write property test for segment ordering and consistency
+    - **Property 1: Segments are ordered, contiguous and consistent**
+    - **Validates: Requirements 6.3, 6.4**
+    - Covered by test_analysis.py `test_segments_ordered_contiguous_and_consistent` (Hypothesis, 300 examples)
+    - _Requirements: 6.4_
+  - [x] 6.4 Write property test for segment labels
+    - **Property 2: Segment labels come from the input**
+    - **Validates: Requirements 6.3**
+    - Covered by test_analysis.py `test_segment_labels_come_from_input_states` (Hypothesis, 200 examples)
+    - _Requirements: 6.3_
+  - [x] 6.5 Write property test for the step grid
+    - **Property 3: Step grid is strictly increasing and covers the song**
+    - **Validates: Requirements 6.1, 6.4**
+    - Covered by test_analysis.py `test_step_boundaries_strictly_increasing_and_cover` (Hypothesis, 200 examples)
+    - _Requirements: 6.1, 6.4_
+  - [x] 6.6 Chords on harmonic audio: synthetic progression, detuned recording, silence
+    - Covered by test_analysis.py `test_detect_chords_on_synthetic_progression`, `test_detuned_recording_is_still_recognised`, `test_detect_chords_on_silence_is_no_chord_with_warning`; harmonic-stem selection covered end to end by test_api.py `test_upload_to_ready_manifest` (chords Am F C G)
+    - _Requirements: 6.1, 6.2, 6.5_
+  - [ ] 6.7 Test the low-confidence warning (more than 25% of the voiced timeline below 0.5)
+    - Code exists in `detect_chords`; not tested
+    - _Requirements: 6.6_
+  - [ ] 6.8 Automated check that chord accuracy on the demo mix is at least 85%
+    - Measured 98.8% on separated stems by `scripts/measure_pipeline.py` (docs/measurements/pipeline.md, 2 Dec 2026). The script reports and asserts nothing, and no test enforces the threshold
+    - _Requirements: 6.7_
+
+- [x] 7. Key estimation
+  - [x] 7.1 Krumhansl-Kessler key, reported only when confident
+    - Covered by test_analysis.py `test_key_of_a_clear_minor_progression`, `test_key_withheld_when_ambiguous`, `test_key_of_silence_is_none`
+    - _Requirements: 7.1, 7.2_
+
+- [x] 8. Session manifest output
+  - [x] 8.1 Ready songs return a validated `SessionManifest` with FLAC stem URLs, peaks, chords, tempo and warnings
+    - Covered by test_api.py `test_upload_to_ready_manifest` (re-validates the manifest, checks URLs, peak counts, tempo 120 BPM, chords, the "triads" warning)
+    - _Requirements: 8.1, 8.2, 8.3_
+
+- [ ] 9. Measurements
+  - [ ] 9.1 Time 30 s and full-length separation on GPU and 30 s on CPU; record memory; write docs/measurements/pipeline.md
+    - Measured manually with `scripts/measure_pipeline.py` on 2 Dec 2026 (2.64 s for 79.6 s on CUDA, 15.47 s for 30 s on CPU, peak RSS 3,145.5 MB). No automated test re-runs or checks the measurement, so this stays unchecked
+    - _Requirements: 9.1_
+  - [x] 9.2 Set the default duration limit (420 s) from the measured realtime factors
+    - Documented in docs/DECISIONS.md and `app/config.py`; the limit is enforced by test_api.py `test_rejects_too_long` (with a 20 s test setting)
+    - _Requirements: 9.2_
+  - [ ] 9.3 Put the measured numbers in the README
+    - Brief §5 asks for this; `README.md` does not exist yet
+    - _Requirements: 9.1_
+
+- [ ] 10. Deployment
+  - [ ] 10.1 `backend/Dockerfile` for a CPU container host
+    - The file exists but has never been built or run; nothing verifies it
+    - _Requirements: 10.1, 10.2_
+  - [ ] 10.2 One-command local backend (`npm run backend`)
+    - Root `package.json` script exists. No automated test starts the backend with that command (the API itself is covered by test_api.py through `TestClient`)
+    - _Requirements: 10.3_
+  - [ ] 10.3 Upload through the UI to a running backend (end to end)
+    - frontend/e2e/pipeline.spec.ts exists but is opt-in (`PIPELINE_E2E=1` with backend and dev server running) and was skipped in the Playwright run for this spec. It was not run here because it overwrites docs/screenshots
+    - _Requirements: 2.1, 8.1_

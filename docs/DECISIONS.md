@@ -69,3 +69,6 @@ The human heard piano plus drums (or bass) for each MiniLab note. Cause: the Pla
 
 ## Hosted backend on Cloud Run (4 Dec, by the human)
 The human deployed `backend/Dockerfile` to Cloud Run (CPU, 30 MB upload limit) and rebuilt Pages with `VITE_API_BASE_URL` pointing to it. Checked by the agent: health, CORS for the Pages origin, the bundle, and a real upload through the live site (45 s excerpt, 48.6 s separation). `pipeline.spec.ts` was changed to wait for the loaded piano instead of `window.__ghostband`, which production builds don't ship, and to print the backend's stage timings. Storage is the instance's local disk, so it only works reliably with one instance.
+
+## Rejected: YouTube link import (4 Dec)
+Considered at the human's request and dropped together. Reasons: it would route copyrighted audio through the hosted demo (hackathon rule), YouTube's terms forbid downloading outside its own features, and downloaders are commonly blocked from data-center IPs such as Cloud Run, so it would be unreliable in front of judges. It was also out of scope in the brief. Uploading files you own stays the only input.

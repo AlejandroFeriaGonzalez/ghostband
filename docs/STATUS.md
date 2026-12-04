@@ -35,7 +35,7 @@ Chord accuracy 98.8 % on separated stems (100 % with true beats); tempo 84.0 BPM
 4. Save the Kiro session archive, enable GitHub Pages and run the deploy workflow, make the repo public, record the video, submit on Devpost.
 
 ### Riskiest thing to look at first
-**The real Web MIDI adapter on real hardware.** Everything else in the hero path is covered by automated tests, but MIDI is only tested against a simulated device and through injected notes. Headless Chromium denies MIDI access, so no automated run has ever seen a physical keyboard. Do checklist step 2 before recording the video. If notes don't arrive, check the header chip and Settings → MIDI keyboard; the computer keyboard and on-screen keys feed the same path as a fallback.
+**(Now checked: the MiniLab 3 works.)** The real Web MIDI adapter on real hardware. Everything else in the hero path is covered by automated tests, but MIDI is only tested against a simulated device and through injected notes. Headless Chromium denies MIDI access, so no automated run has ever seen a physical keyboard. Do checklist step 2 before recording the video. If notes don't arrive, check the header chip and Settings → MIDI keyboard; the computer keyboard and on-screen keys feed the same path as a fallback.
 
 Second: the demo mix's musical quality has never been heard by a person.
 
@@ -46,7 +46,8 @@ Second: the demo mix's musical quality has never been heard by a person.
 2. `npm.cmd run verify` must be green before any commit. After the freeze, only fix bugs.
 
 ## Hand checks
-- None done yet. Record results of the checklist here.
+- 4 Dec ~01:10 UTC: **Arturia MiniLab 3 works** with the real Web MIDI adapter (reported by the human). Unplugging it while the band waits has not been reported yet.
+- Demo mix listening test: not reported yet.
 
 ## Test counts
 Frontend 121 unit/property tests, 13 Playwright e2e in verify (+3 manual specs: pipeline, hosted, screenshots). Backend 48 fast tests + 2 slow.

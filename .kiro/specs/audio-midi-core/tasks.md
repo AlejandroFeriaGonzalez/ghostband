@@ -85,10 +85,10 @@
   - [ ] 5.5 Device picker in settings
     - Code: `SettingsPanel` in `ui/studio/Panels.tsx` (`data-testid="midi-device"`). No automated test; it only renders when MIDI is `ready`, which never happens in the headless test browser
     - _Requirements: 8.9_
-  - [ ] 5.6 Real Web MIDI adapter in a real browser
+  - [x] 5.6 Real Web MIDI adapter in a real browser (human-checked 4 Dec with the MiniLab 3; manual, not automated)
     - Only unit-tested with a fake `MIDIAccess`; never exercised against the browser's real `navigator.requestMIDIAccess` with a device
     - _Requirements: 8.10_
-  - [ ] 5.7 Hardware test with a physical Arturia MiniLab 3
+  - [x] 5.7 Hardware test with a physical Arturia MiniLab 3 (human-checked 4 Dec: notes play; unplug-while-waiting not yet reported)
     - Manual, human-only (listed in docs/HUMAN_CHECKLIST.md); not done yet
     - _Requirements: 8.10_
 
@@ -110,3 +110,8 @@
   - [x] 6.5 On-screen piano emits through the NoteBus
     - Covered by hero.spec.ts 'Adaptive: MIDI disconnect while waiting keeps waiting and shows a hint; on-screen keys still work' (clicks A, C, E with the real mouse and the band recognises Am)
     - _Requirements: 9.7_
+
+- [x] 8. Synth bass when the player takes the bass part
+  - [x] 8.1 `createSynthBass` (two octaves below the key played) and auto-switch in `Conductor.setGhost`; the chosen sound is restored when the bass is given back
+    - Covered by `piano.test.ts` 'synth bass' and e2e `studio.spec.ts` 'taking the bass part switches to the synth bass…'. Guidance stays chords (no bass-line transcription)
+    - _Requirements: 7.7_

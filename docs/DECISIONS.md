@@ -57,3 +57,6 @@ Built in the brief's optional order after the playback-speed cut. The loop lives
 
 ## MCP config added by the human (4 Dec)
 The human wrote `.kiro/settings/mcp.json` (the agent was blocked). The Playwright MCP server was then used for one live review of the dev build; finding and fix in `docs/KIRO_USAGE.md`. The AudioContext autoplay warnings it reported are expected browser behaviour before the first user gesture and were not changed.
+
+## Sound follows the part: synth bass (4 Dec)
+The human noticed that taking the drums or bass still played the piano. Fix: a synth bass (Tone.js MonoSynth voices, two octaves below the key played) switches on automatically when the ghost stem is a bass stem, and the chosen sound comes back when the bass is given back. Guidance stays chords: there is no bass-line or drum transcription (out of scope). Drums keep the piano and the UI says so ('no drum sounds yet'). Rejected for now: a drum kit (its notes would not fit chord guidance) and root-only matching for bass (changes the matcher in the hero path).

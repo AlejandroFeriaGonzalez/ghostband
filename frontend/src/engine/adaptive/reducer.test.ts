@@ -406,3 +406,25 @@ describe('adaptive reducer: drums (any-hit matching)', () => {
     expect(h.state.status).toBe('CHORD_RECOGNIZED');
   });
 });
+describe('adaptive reducer: one strike resolves at most one checkpoint (engine review)', () => {
+  const fast = [seg(0, 0.5, 'Am', 9, 'min'), seg(0.5, 1, 'F', 5, 'maj'), seg(1, 1.5, 'C', 0, 'maj'), seg(1.5, 3, 'G', 7, 'maj')];
+  const beats = Array.from({ length: 13 }, (_, i) => i * 0.5);
+
+  it('any-hit: a hit just after a change does not also clear the next, close change', () => {
+    const h = new Harness(fast, beats);
+    h.send({ type: 'setMatchMode', matchMode: 'anyHit', at: h.now });
+    h.play();
+    h.chord([38]);
+    h.advance(0.25);
+    h.releaseAll();
+    h.advanceTo(0.55);
+    h.chord([38]);
+    h.advance(0.02);
+    h.releaseAll();
+    h.advanceTo(1.25);
+    expect(h.state.outcomes.slice(0, 3)).toEqual(['afterWait', 'onTime', null]);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    expect(h.band.position).toBe(1);
+  });
+
+});

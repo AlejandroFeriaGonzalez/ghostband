@@ -1,4 +1,4 @@
-﻿// The player's drum kit, for when they take over the drums stem. Synthesised with Tone.js on the
+// The player's drum kit, for when they take over the drums stem. Synthesised with Tone.js on the
 // shared AudioContext and its own bus (same as the piano), so pausing the band never silences it.
 // Keys map to drums by note name, so any octave works (like a General MIDI drum map, folded to one octave).
 import * as Tone from 'tone';
@@ -40,9 +40,12 @@ class DrumKit implements Instrument {
   private readonly toms: Tone.MembraneSynth;
   private readonly snare: Tone.NoiseSynth;
   private readonly hat: Tone.MetalSynth;
+  private readonly openHat: Tone.MetalSynth;
   private readonly crash: Tone.MetalSynth;
   private readonly snareBody: Tone.Synth;
   private disposed = false;
+  /** Last start time per synth: Tone throws if one synth starts twice at the same time (two drums in one audio callback). */
+  private readonly lastStart = new Map<object, number>();
 
   constructor(raw: AudioContext, destination: AudioNode) {
     const context = toneContextFor(raw);
@@ -54,12 +57,14 @@ class DrumKit implements Instrument {
     this.snare = new Tone.NoiseSynth({ context, noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.16, sustain: 0, release: 0.03 } }).connect(out);
     this.snareBody = new Tone.Synth({ context, oscillator: { type: 'triangle' }, envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.02 } }).connect(out);
     this.hat = new Tone.MetalSynth({ context, envelope: { attack: 0.001, decay: 0.05, release: 0.01 }, harmonicity: 5.1, modulationIndex: 32, resonance: 6000, octaves: 1.2 }).connect(out);
+    this.openHat = new Tone.MetalSynth({ context, envelope: { attack: 0.001, decay: 0.3, release: 0.05 }, harmonicity: 5.1, modulationIndex: 32, resonance: 6000, octaves: 1.2 }).connect(out);
     this.crash = new Tone.MetalSynth({ context, envelope: { attack: 0.001, decay: 1.2, release: 0.4 }, harmonicity: 5.1, modulationIndex: 40, resonance: 4200, octaves: 1.5 }).connect(out);
     this.kick.volume.value = -2;
     this.toms.volume.value = -6;
     this.snare.volume.value = -10;
     this.snareBody.volume.value = -12;
     this.hat.volume.value = -22;
+    this.openHat.volume.value = -24;
     this.crash.volume.value = -22;
   }
 
@@ -70,33 +75,47 @@ class DrumKit implements Instrument {
   noteOn(midi: number, velocity: number): void {
     if (this.disposed || velocity <= 0) return;
     const v = Math.min(1, velocity / 127);
-    const t = this.tone.rawContext.currentTime;
+    const now = this.tone.rawContext.currentTime;
+    const at = (synth: object) => {
+      const t = Math.max(now, (this.lastStart.get(synth) ?? -1) + 0.004);
+      this.lastStart.set(synth, t);
+      return t;
+    };
     const d = drumFor(midi);
+    try {
+      this.hit(d, v, at);
+    } catch (err) {
+      // A drum that can't be scheduled this instant is skipped; the note still reaches the band.
+      console.warn('[drums] skipped a hit', d, err);
+    }
+  }
+
+  private hit(d: DrumName, v: number, at: (synth: object) => number): void {
     switch (d) {
       case 'kick':
-        this.kick.triggerAttackRelease('C1', 0.2, t, v);
+        this.kick.triggerAttackRelease('C1', 0.2, at(this.kick), v);
         break;
       case 'tomLow':
       case 'tomMid':
       case 'tomHigh':
-        this.toms.triggerAttackRelease(TOM_NOTES[d]!, 0.3, t, v);
+        this.toms.triggerAttackRelease(TOM_NOTES[d]!, 0.3, at(this.toms), v);
         break;
       case 'snare':
       case 'snare2':
       case 'clap':
       case 'rim':
-        this.snare.triggerAttackRelease(d === 'rim' ? 0.02 : 0.12, t, d === 'rim' ? v * 0.5 : v);
-        if (d !== 'clap') this.snareBody.triggerAttackRelease(d === 'rim' ? 'E4' : 'G3', 0.06, t, v * 0.7);
+        this.snare.triggerAttackRelease(d === 'rim' ? 0.02 : 0.12, at(this.snare), d === 'rim' ? v * 0.5 : v);
+        if (d !== 'clap') this.snareBody.triggerAttackRelease(d === 'rim' ? 'E4' : 'G3', 0.06, at(this.snareBody), v * 0.7);
         break;
       case 'hatClosed':
       case 'hatPedal':
-        this.hat.triggerAttackRelease('C6', 0.03, t, d === 'hatPedal' ? v * 0.5 : v);
+        this.hat.triggerAttackRelease('C6', 0.03, at(this.hat), d === 'hatPedal' ? v * 0.5 : v);
         break;
       case 'hatOpen':
-        this.hat.triggerAttackRelease('C6', 0.25, t, v);
+        this.openHat.triggerAttackRelease('C6', 0.25, at(this.openHat), v);
         break;
       case 'crash':
-        this.crash.triggerAttackRelease('C5', 1.0, t, v);
+        this.crash.triggerAttackRelease('C5', 1.0, at(this.crash), v);
         break;
     }
   }
@@ -114,7 +133,7 @@ class DrumKit implements Instrument {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    for (const n of [this.kick, this.toms, this.snare, this.snareBody, this.hat, this.crash]) n.dispose();
+    for (const n of [this.kick, this.toms, this.snare, this.snareBody, this.hat, this.openHat, this.crash]) n.dispose();
     this.bus.dispose();
   }
 }

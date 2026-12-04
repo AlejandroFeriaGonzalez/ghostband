@@ -312,7 +312,12 @@ export class Conductor {
     this.piano = next;
     this.sound = sound;
     this.update({ instrument: { name: next.name, voice: next.voice } });
-    old?.dispose();
+    // Fade the old instrument out (its bus ramps over 20 ms) before freeing it, so ringing notes don't click.
+    // The timer only does cleanup; it is not a timing path.
+    if (old) {
+      old.setVolume(0);
+      setTimeout(() => old.dispose(), 60);
+    }
     await next.load();
     if (this.disposed || this.piano !== next) return;
     this.update({ instrument: { name: next.name, voice: next.voice } });
@@ -366,8 +371,12 @@ export class Conductor {
   private onNote(e: NoteEvent) {
     switch (e.type) {
       case 'noteOn':
-        this.piano?.noteOn(e.midi, e.velocity);
-        this.dispatch({ type: 'noteOn', midi: e.midi, velocity: e.velocity, at: e.at });
+        try {
+          this.piano?.noteOn(e.midi, e.velocity);
+        } finally {
+          // An instrument error must never stop the band from hearing the note.
+          this.dispatch({ type: 'noteOn', midi: e.midi, velocity: e.velocity, at: e.at });
+        }
         break;
       case 'noteOff':
         // The same pitch may still be held on another source (e.g. MIDI and on-screen keys).

@@ -130,6 +130,10 @@ test('drums: taking the drums gives a drum kit, and in Adaptive any hit brings t
   await page.evaluate(() => window.__ghostband!.chord([38])); // a snare hit, not an Am chord
   await expect.poll(async () => (await gb(page)).status, { timeout: 3000 }).toMatch(/CHORD_RECOGNIZED|RESUMING|PLAYING/);
   await page.evaluate(() => window.__ghostband!.releaseAll());
+  // Several drums on the same synth in one go (rim + snare + snare 2, two hats) must not throw.
+  await page.evaluate(() => window.__ghostband!.chord([61, 62, 64, 66, 70, 74]));
+  await page.waitForTimeout(200);
+  await page.evaluate(() => window.__ghostband!.releaseAll());
   // Give the drums back: the piano and chord guidance return.
   await page.getByTestId('part-drums').click();
   await expect(page.locator('.statusbar')).toContainText('Salamander Grand Piano', { timeout: 20_000 });

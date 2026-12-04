@@ -293,7 +293,9 @@ function advance(s: Draft, fx: AdaptiveEffect[]) {
     if (evaluate(s) === 'correct') {
       resolve(s, 'onTime');
       fx.push({ type: 'feedback', kind: 'hit', checkpointIndex: k });
-      continue;
+      // Stop here: if the next window opened in this same step, the strike that just resolved this
+      // checkpoint would count as fresh for the next one too. The next tick opens it at a later now.
+      return;
     }
     if (s.mode === 'adaptive') {
       if (s.position >= cp.time + s.config.graceSec) enterWaiting(s, fx, true);
@@ -493,6 +495,7 @@ export function reduce(state: AdaptiveState, event: AdaptiveEvent): Step {
 
     case 'setMatchMode': {
       s.config = { ...s.config, matchMode: event.matchMode };
+      s.lastJudged = 'none'; // a judgement made under the old mode no longer applies
       if (s.status === 'WAITING_FOR_CHORD' && evaluate(s) === 'correct') recognize(s, fx);
       break;
     }

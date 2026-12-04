@@ -61,7 +61,7 @@ Done on 3 Dec 2026.
    ```powershell
    gh workflow run pages.yml -f base_path=/ghostband/ -f api_base_url=https://ghostband-backend-245581455688.us-central1.run.app
    ```
-   The backend URL is baked in at build time, so re-run this whenever it changes.
+   The backend URL is baked in at build time, so re-run this whenever it changes. Run it from PowerShell: Git Bash rewrites `/ghostband/` into a Windows path (`/Program Files/Git/ghostband/`) and the site loads blank; there, prefix the command with `MSYS_NO_PATHCONV=1`.
 3. Open the site, press **Try the demo**, switch to Adaptive, press Play: the band should wait for Am.
 
 **Backend (Google Cloud Run):** https://ghostband-backend-245581455688.us-central1.run.app

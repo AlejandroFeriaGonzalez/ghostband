@@ -24,7 +24,9 @@ GhostBand stitches together five technologies that don't normally share a body:
 4. **Web MIDI** and a **Tone.js** sampled grand piano hear and voice the player.
 5. A **deterministic state machine**, a pure reducer from (state, event) to (state, effects), decides when the band waits and when it comes back. No AI model makes any real-time decision.
 
-A FastAPI backend runs separation and analysis locally; the frontend is React + TypeScript and builds to a static site for the demo.
+A FastAPI backend runs separation and analysis (locally on a GPU, or hosted on Google Cloud Run on a CPU); the frontend is React + TypeScript and is hosted as a static site on GitHub Pages.
+
+**Try it:** https://alejandroferiagonzalez.github.io/ghostband/
 
 To know the analysis works, we synthesised an original 80-second song with four stems and an exact chord timeline, mixed it, ran the real pipeline on the mix, and measured: **98.8 %** time-weighted chord accuracy, tempo 84.0 BPM against 84.0, separated stems correlating 0.99 (drums), 0.97 (bass) and 0.97 (other vs keys + lead) with the true sources, and separation at 30x realtime on a laptop GPU.
 

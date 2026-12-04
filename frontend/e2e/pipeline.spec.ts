@@ -3,6 +3,7 @@
 //   npm run backend            (terminal 1, repo root)
 //   npm run dev                (terminal 2, repo root)
 //   cd frontend; $env:PIPELINE_E2E='1'; npx playwright test pipeline
+// Against the hosted site: also set PIPELINE_URL (frontend) and PIPELINE_API (backend).
 // It uploads a freshly cut excerpt of demo/out/mix.wav (new bytes each run, so the cache is not hit)
 // and checks the studio opens with the backend's stems and chords.
 import { expect, test } from '@playwright/test';
@@ -37,7 +38,14 @@ test('upload a song, watch the real stages, land in the studio with separated st
 
   await expect(page.getByTestId('studio')).toBeVisible({ timeout: 200_000 });
   await expect(page.getByText(/Your upload/)).toBeVisible();
-  await expect.poll(async () => page.evaluate(() => window.__ghostband?.state().load), { timeout: 30_000 }).toBe('ready');
+  // Production builds have no window.__ghostband, so wait for what the player sees: the piano loaded.
+  await expect(page.locator('.statusbar')).toContainText(/Salamander Grand Piano|Synth piano/, { timeout: 30_000 });
+  await expect(page.getByTestId('play')).toBeEnabled();
+  // Report the backend's own measured stage timings for this upload.
+  const id = new URL(page.url()).hash.replace('#/song/', '');
+  const api = process.env.PIPELINE_API ?? 'http://localhost:8000';
+  const status = (await (await fetch(`${api}/api/songs/${id}`)).json()) as { timings: Record<string, number> };
+  console.log('PIPELINE_TIMINGS', JSON.stringify(status.timings));
   for (const stem of ['drums', 'bass', 'other', 'vocals']) await expect(page.getByTestId(`strip-${stem}`)).toBeVisible();
   await expect(page.getByTestId('strip-other')).toContainText('your part');
   await page.screenshot({ path: path.join(SHOTS, 'studio-upload.png') });

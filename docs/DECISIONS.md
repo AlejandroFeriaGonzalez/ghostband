@@ -66,3 +66,6 @@ Taking the drums stem switches the player to a synthesised drum kit (`engine/ins
 
 ## Doubled sound with MIDI (4 Dec)
 The human heard piano plus drums (or bass) for each MiniLab note. Cause: the Playwright MCP browser the agent had left open on the demo also had MIDI access and played every note with its own piano; keyboard and mouse only reach the focused window, so they sounded right. Fixed by closing that browser. Kept as a documented limitation (README, checklist) instead of ignoring MIDI in unfocused tabs, because players often keep focus elsewhere (e.g. a DAW or the video recorder).
+
+## Hosted backend on Cloud Run (4 Dec, by the human)
+The human deployed `backend/Dockerfile` to Cloud Run (CPU, 30 MB upload limit) and rebuilt Pages with `VITE_API_BASE_URL` pointing to it. Checked by the agent: health, CORS for the Pages origin, the bundle, and a real upload through the live site (45 s excerpt, 48.6 s separation). `pipeline.spec.ts` was changed to wait for the loaded piano instead of `window.__ghostband`, which production builds don't ship, and to print the backend's stage timings. Storage is the instance's local disk, so it only works reliably with one instance.

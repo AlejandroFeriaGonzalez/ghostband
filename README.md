@@ -64,6 +64,7 @@ All numbers are from runs on the development machine (RTX 4050 Laptop GPU, Ryzen
 | Beat tracking | F-measure 0.972 at ±70 ms; beats land 34 ms late on average |
 | Separation speed, htdemucs | 2.64 s for the 79.6 s mix on the GPU (30x realtime); 15.5 s for 30 s on the CPU (1.9x) |
 | Separation speed, htdemucs_6s (experimental) | 6.4 s for the 79.6 s mix on the GPU (12.4x) |
+| Upload → studio on the hosted stack (Pages + Cloud Run CPU) | 45 s excerpt: separation 48.6 s, rhythm 0.4 s, chords 2.9 s, preparing 0.6 s; whole test 68 s including the first request to the service (`frontend/e2e/pipeline.spec.ts` against the live URLs, 4 Dec) |
 | Upload → studio through the UI | 45 s excerpt: 18.4 s of backend processing on a cold start (model load included), 5.4 s warm (per-stage timings reported by the backend; `frontend/e2e/pipeline.spec.ts`) |
 | Decoded stems in the browser | 122.3 MB for the 79.6 s demo at 48 kHz (headless Chromium) |
 | Audio latency | shown in Settings as reported by the browser (`baseLatency`, `outputLatency`); headless Chromium reported 10 ms and 40 ms |

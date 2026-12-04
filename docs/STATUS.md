@@ -45,6 +45,11 @@ Second: the demo mix's musical quality has never been heard by a person.
 1. Read this file, then `.kiro/specs/*/tasks.md` for open `[ ]` tasks (all remaining ones are manual, hardware, Docker or screenshot-only).
 2. `npm.cmd run verify` must be green before any commit. After the freeze, only fix bugs.
 
+## Hosted
+- Frontend: https://alejandroferiagonzalez.github.io/ghostband/ (deployed by the human; bundle checked 4 Dec: backend URL baked in, no test handle, bass and drums present, demo manifest served).
+- Backend: https://ghostband-backend-245581455688.us-central1.run.app (Cloud Run, CPU, deployed by the human; `/api/health` ok, CORS allows the Pages origin).
+- `frontend/e2e/pipeline.spec.ts` passed against both live URLs on 4 Dec: real upload of a 45 s excerpt, separation 48.6 s on CPU.
+
 ## Hand checks
 - 4 Dec ~01:10 UTC: **Arturia MiniLab 3 works** with the real Web MIDI adapter (reported by the human). Unplugging it while the band waits has not been reported yet.
 - Demo mix listening test: not reported yet.

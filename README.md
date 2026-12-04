@@ -76,6 +76,7 @@ All numbers are from runs on the development machine (RTX 4050 Laptop GPU, Ryzen
 - **Hosted uploads are a demo service.** The Cloud Run backend runs on CPU (a 45 s excerpt took about 110 s end to end), accepts files up to 30 MB (Cloud Run caps request bodies at 32 MiB), processes one song at a time on a single instance, and forgets processed songs when the instance scales to zero (about 15 minutes idle). The first upload after a quiet spell also waits for a cold start. The local backend has none of these limits.
 - **Four stems put keys in "Other"**, together with guitars and synths. The six-stem model separates piano and guitar but is labelled experimental because its piano stem is weak.
 - **Upload limit 7 minutes** (configurable). On a CPU-only machine a 7-minute song takes roughly 3.6 minutes to separate (extrapolated from the measured 1.9x, not timed end to end).
+- **One tab at a time.** Web MIDI delivers every note to every open GhostBand tab, so two open tabs both play. Keep a single tab open when using a MIDI keyboard.
 - **Desktop Chrome or Edge.** Web MIDI is not available in Firefox or Safari; the computer keyboard and on-screen keys still work there. No mobile layout.
 - **Tested hardware:** the MIDI layer is covered by unit tests with a simulated device and by end-to-end tests that inject notes. A physical MIDI keyboard test is listed in [`docs/HUMAN_CHECKLIST.md`](docs/HUMAN_CHECKLIST.md).
 - The backend `Dockerfile` is built by Cloud Build for the hosted backend; it has not been built with local Docker.

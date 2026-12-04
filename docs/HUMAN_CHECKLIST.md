@@ -83,6 +83,7 @@ The static build was smoke-tested locally with `frontend/e2e/hosted.spec.ts` (se
 GitHub → Settings → General → Danger zone → Change visibility → Public. Check that GitHub shows "MIT license" on the repo page and that the `.kiro/` folder is visible.
 
 ## 8. Record the video (under 3 minutes)
+**Close every other GhostBand tab or browser first** (including any automation browser): Web MIDI sends each note to all of them, and you will hear the instrument twice.
 Follow `docs/VIDEO_SCRIPT.md`. Use only the demo music (Lantern Hollow) and, for the upload shot, the excerpt `backend/data/e2e-upload.wav` or a mix you made yourself. No commercial songs anywhere in the video.
 - Before recording, process the upload once so the cut is honest: `npm.cmd run backend`, `npm.cmd run dev`, upload, wait for "ready".
 - Screen-record at 1440×900 or 1920×1080; record the MiniLab audio and the system audio.

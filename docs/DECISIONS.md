@@ -63,3 +63,6 @@ The human noticed that taking the drums or bass still played the piano. Fix: a s
 
 ## Drums (4 Dec, after the human asked)
 Taking the drums stem switches the player to a synthesised drum kit (`engine/instrument/drums.ts`: Tone.js MembraneSynth, NoiseSynth, MetalSynth; keys map by pitch class, C kick, D snare, F# closed hat, F/G/A toms, B crash). A drum part has no chords, so the reducer got a pure `matchMode` config: `'anyHit'` counts any note struck after the window opened. The conductor sets it when the ghost stem is drums and resets it otherwise. The checkpoint rules (window one beat early, 200 ms grace, fresh-strike requirement, one pause per checkpoint) are unchanged and the property tests now include mode switches. Rejected: drum-pattern guidance (needs drum transcription, out of scope). This replaces the earlier 'drums keep the piano' choice.
+
+## Doubled sound with MIDI (4 Dec)
+The human heard piano plus drums (or bass) for each MiniLab note. Cause: the Playwright MCP browser the agent had left open on the demo also had MIDI access and played every note with its own piano; keyboard and mouse only reach the focused window, so they sounded right. Fixed by closing that browser. Kept as a documented limitation (README, checklist) instead of ignoring MIDI in unfocused tabs, because players often keep focus elsewhere (e.g. a DAW or the video recorder).

@@ -15,7 +15,7 @@ import type { MatchResult } from './adaptive/matcher';
 import { WebAudioEngine } from './audio/engine';
 import type { BandEngine } from './audio/types';
 import { getSharedAudioContext, reportLatency, type LatencyHint, type LatencyReport } from './instrument/context';
-import { createElectricPiano, createPiano } from './instrument/piano';
+import { createElectricPiano, createPiano, createSynthBass, type InstrumentSound } from './instrument/piano';
 import type { Instrument } from './instrument/types';
 import { createNoteBus, attachBlurRelease, type NoteBus } from '../services/input/bus';
 import { createKeyboardInput, type KeyboardInput } from '../services/input/keyboard';
@@ -66,6 +66,8 @@ export interface ConductorSnapshot {
   octave: number;
   decodedMB: number | null;
   loop: { start: number; end: number } | null;
+  /** The player's current sound. */
+  sound: InstrumentSound;
 }
 
 export interface ConductorOptions {
@@ -101,6 +103,9 @@ export class Conductor {
   private ghostId: string | null;
   private ghostGuide = 0;
   private instrumentVolume = 0.85;
+  private sound: InstrumentSound = 'grand';
+  /** The sound the player chose, restored when they give a bass part back. */
+  private chosenSound: InstrumentSound = 'grand';
 
   constructor(manifest: SessionManifest, opts: ConductorOptions) {
     this.manifest = manifest;
@@ -262,6 +267,10 @@ export class Conductor {
     this.trackState = this.trackState.map((t) => ({ ...t, ghost: t.id === id }));
     this.applyMix();
     this.update({});
+    // Match the sound to the part: taking the bass gives you a bass; giving it back restores your choice.
+    const kind = this.manifest.stems.find((s) => s.id === id)?.kind;
+    const want: InstrumentSound = kind === 'bass' ? 'bass' : this.chosenSound;
+    if (want !== this.sound) void this.swapInstrument(want);
   }
   /** Ghost guide: how much of the original player stays faintly audible (0 = silent). */
   setGhostGuide(v: number) {
@@ -274,14 +283,21 @@ export class Conductor {
     this.piano?.setVolume(v);
   }
   /** Swap the player's sound. The old instrument releases its notes first, so nothing sticks. */
-  async setInstrumentSound(sound: 'grand' | 'electric') {
+  async setInstrumentSound(sound: InstrumentSound) {
+    if (sound !== 'bass') this.chosenSound = sound;
+    return this.swapInstrument(sound);
+  }
+
+  private async swapInstrument(sound: InstrumentSound) {
     const ctx = this.engine?.context;
     if (!ctx || this.disposed) return;
     const old = this.piano;
     this.bus.releaseAll('all', 'manual', now());
-    const next = sound === 'electric' ? createElectricPiano(ctx) : createPiano(ctx);
+    const next = sound === 'electric' ? createElectricPiano(ctx) : sound === 'bass' ? createSynthBass(ctx) : createPiano(ctx);
     next.setVolume(this.instrumentVolume);
     this.piano = next;
+    this.sound = sound;
+    this.update({ instrument: { name: next.name, voice: next.voice } });
     old?.dispose();
     await next.load();
     if (this.disposed || this.piano !== next) return;
@@ -437,6 +453,7 @@ export class Conductor {
       octave,
       decodedMB,
       loop: a.loop,
+      sound: this.sound,
     };
   }
 

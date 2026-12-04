@@ -79,13 +79,14 @@ const fake = vi.hoisted(() => {
       Sampler,
       Synth: class {},
       FMSynth: class {},
+      MonoSynth: class {},
     },
   };
 });
 
 vi.mock('tone', () => fake.module);
 
-const { createPiano, createSynthPiano } = await import('./piano');
+const { createPiano, createSynthPiano, createSynthBass } = await import('./piano');
 
 const raw = { currentTime: 1.5, destination: {} } as unknown as AudioContext;
 
@@ -204,5 +205,20 @@ describe('piano (with a fake Tone.js)', () => {
     expect(piano.voice).toBe('synth');
     piano.setVolume(0.5);
     expect(fake.state.gains[0]!.gain.last).toBeCloseTo(0.25, 9);
+  });
+});
+
+describe('synth bass', () => {
+  it('sounds two octaves below the key played, is named honestly, and releases what it started', async () => {
+    const bass = createSynthBass(raw);
+    await bass.load();
+    expect(bass.name).toBe('Synth bass');
+    expect(bass.voice).toBe('synth');
+    const poly = fake.state.polys.at(-1)!;
+    bass.noteOn(60, 100); // C4 on the keyboard
+    bass.noteOff(60);
+    expect(JSON.stringify(poly.calls)).toContain('C2');
+    expect(JSON.stringify(poly.calls)).not.toContain('C4');
+    bass.dispose();
   });
 });

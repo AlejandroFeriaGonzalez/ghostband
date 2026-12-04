@@ -1,0 +1,15 @@
+# Upload context for `gcloud run deploy --source backend` (Cloud Build). Mirrors .dockerignore.
+.gcloudignore
+.venv/
+data/
+tests/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+*.th
+*.pt
+*.ckpt
+.env

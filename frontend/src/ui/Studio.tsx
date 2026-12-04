@@ -185,7 +185,7 @@ function StudioView({ conductor }: { conductor: Conductor }) {
             </>
           )}
           <span className="guide-ghost muted small">
-            {snap.ghostId ? `You play: ${snap.tracks.find((t) => t.id === snap.ghostId)?.name ?? ''}` : 'Pick a part to play in the mixer'}
+            {ghostLine(snap)}
           </span>
         </div>
         <div className="keys-col">
@@ -273,4 +273,13 @@ function useStudioShortcuts(conductor: Conductor) {
       window.removeEventListener('keyup', onUp);
     };
   }, [conductor]);
+}
+
+/** What the player is doing, stated honestly: the sound follows the part, the guidance is always chords. */
+function ghostLine(snap: ConductorSnapshot): string {
+  const t = snap.tracks.find((x) => x.id === snap.ghostId);
+  if (!t) return 'Pick a part to play in the mixer';
+  if (t.kind === 'bass') return `You play: ${t.name} on the synth bass`;
+  if (t.kind === 'drums') return `You play: chords in place of the ${t.name.toLowerCase()} (no drum sounds yet)`;
+  return `You play: ${t.name}`;
 }

@@ -26,9 +26,14 @@ export interface PianoOptions {
   baseUrl?: string;
   /** Give up on samples after this long and keep the synth (default 20 s). */
   loadTimeoutMs?: number;
-  /** 'grand' (sampled, synth fallback) or 'electric' (FM electric piano, no samples). */
-  sound?: 'grand' | 'electric';
+  /** 'grand' (sampled, synth fallback), 'electric' (FM electric piano) or 'bass' (synth bass, sounds two octaves down). */
+  sound?: InstrumentSound;
 }
+
+export type InstrumentSound = 'grand' | 'electric' | 'bass';
+
+/** The bass sounds two octaves below the key played, so the middle of the keyboard lands in the bass register. */
+export const BASS_TRANSPOSE = -24;
 
 const toneContexts = new WeakMap<AudioContext, Tone.Context>();
 
@@ -194,6 +199,41 @@ function createElectricVoice(context: Tone.Context, out: Tone.Gain): Voice {
   };
 }
 
+/** Synth bass for when the player takes over the bass stem: saw + square through a plucky low-pass. */
+function createBassVoice(context: Tone.Context, out: Tone.Gain): Voice {
+  const synth = new Tone.PolySynth({
+    context,
+    voice: Tone.MonoSynth,
+    maxPolyphony: 8,
+    options: {
+      oscillator: { type: 'fatsawtooth', count: 2, spread: 12 },
+      envelope: { attack: 0.004, decay: 0.35, sustain: 0.55, release: 0.12 },
+      filter: { type: 'lowpass', rolloff: -24, Q: 1.2 },
+      filterEnvelope: { attack: 0.002, decay: 0.22, sustain: 0.25, release: 0.15, baseFrequency: 90, octaves: 3.2 },
+    },
+  });
+  synth.volume.value = -8;
+  synth.connect(out);
+  const sounding = new Set<string>();
+  const releaseNote = (note: string, time: number) => {
+    synth.triggerRelease(note, time);
+    sounding.delete(note);
+  };
+  return {
+    attack(note, time, gain) {
+      if (sounding.has(note)) releaseNote(note, time);
+      synth.triggerAttack(note, time, gain);
+      sounding.add(note);
+    },
+    release: releaseNote,
+    releaseAll(time) {
+      for (const note of [...sounding]) releaseNote(note, time);
+      synth.releaseAll(time);
+    },
+    dispose: () => synth.dispose(),
+  };
+}
+
 /** Loads the Salamander subset into a Tone.Sampler. Rejects on any load error or timeout. */
 function createSamplerVoice(context: Tone.Context, out: Tone.Gain, baseUrl: string, timeoutMs: number): Promise<Voice> {
   return new Promise<Voice>((resolve, reject) => {
@@ -244,14 +284,18 @@ class TonePiano implements Instrument {
   private disposed = false;
   private readonly baseUrl: string | null;
   private readonly timeoutMs: number;
-  private readonly electric: boolean;
+  private readonly sound: InstrumentSound;
+  /** Semitones between the key played and the pitch heard (bass only). */
+  private readonly transpose: number;
 
   constructor(raw: AudioContext, destination: AudioNode, useSamples: boolean, opts: PianoOptions) {
     this.tone = toneContextFor(raw);
     this.bus = createBus(this.tone, destination);
-    this.electric = opts.sound === 'electric';
-    this.synth = this.electric ? createElectricVoice(this.tone, this.bus.input) : createSynthVoice(this.tone, this.bus.input);
-    if (this.electric) useSamples = false;
+    this.sound = opts.sound ?? 'grand';
+    this.transpose = this.sound === 'bass' ? BASS_TRANSPOSE : 0;
+    this.synth =
+      this.sound === 'electric' ? createElectricVoice(this.tone, this.bus.input) : this.sound === 'bass' ? createBassVoice(this.tone, this.bus.input) : createSynthVoice(this.tone, this.bus.input);
+    if (this.sound !== 'grand') useSamples = false;
     this.active = this.synth;
     this.baseUrl = useSamples ? (opts.baseUrl ?? samplesBaseUrl(import.meta.env.BASE_URL)) : null;
     this.timeoutMs = opts.loadTimeoutMs ?? 20_000;
@@ -262,7 +306,8 @@ class TonePiano implements Instrument {
   }
 
   get name(): string {
-    if (this.electric) return 'Electric piano';
+    if (this.sound === 'electric') return 'Electric piano';
+    if (this.sound === 'bass') return 'Synth bass';
     return this.voice === 'sampled' ? 'Salamander Grand Piano' : 'Synth piano';
   }
 
@@ -298,7 +343,7 @@ class TonePiano implements Instrument {
       this.noteOff(midi);
       return;
     }
-    const note = midiToNoteName(midi);
+    const note = midiToNoteName(midi + this.transpose);
     const t = this.now();
     const prev = this.held.get(midi);
     if (prev) prev.release(note, t); // re-strike: damp the previous strike first
@@ -309,7 +354,7 @@ class TonePiano implements Instrument {
   noteOff(midi: number): void {
     const voice = this.held.get(midi);
     if (!voice || this.disposed) return;
-    voice.release(midiToNoteName(midi), this.now());
+    voice.release(midiToNoteName(midi + this.transpose), this.now());
     this.held.delete(midi);
   }
 
@@ -317,7 +362,7 @@ class TonePiano implements Instrument {
     if (this.disposed) return;
     const t = this.now();
     // Release each held key through the voice that started it, then blanket-release both voices.
-    for (const [midi, voice] of this.held) voice.release(midiToNoteName(midi), t);
+    for (const [midi, voice] of this.held) voice.release(midiToNoteName(midi + this.transpose), t);
     this.synth.releaseAll(t);
     this.sampler?.releaseAll(t);
     this.held.clear();
@@ -341,6 +386,11 @@ class TonePiano implements Instrument {
 /** Sampled piano (falls back to the synth if samples cannot be loaded; load() still resolves). */
 export function createPiano(context: AudioContext, destination?: AudioNode, opts: PianoOptions = {}): Instrument {
   return new TonePiano(context, destination ?? context.destination, true, opts);
+}
+
+/** Synth bass, two octaves below the key played (used when the player takes the bass part). */
+export function createSynthBass(context: AudioContext, destination?: AudioNode): Instrument {
+  return new TonePiano(context, destination ?? context.destination, false, { sound: 'bass' });
 }
 
 /** Second sound: FM electric piano (synth, no samples). */

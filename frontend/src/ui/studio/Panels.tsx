@@ -214,11 +214,13 @@ export function SettingsPanel({ conductor, snap, onClose }: { conductor: Conduct
 
       <section>
         <h3>Your instrument</h3>
+        <p className="muted small">Taking the bass part switches to the synth bass; giving it back restores your choice. Guidance is always chords.</p>
         <label className="field">
           <span>Sound</span>
-          <select defaultValue={snap.instrument?.name === 'Electric piano' ? 'electric' : 'grand'} onChange={(e) => void conductor.setInstrumentSound(e.target.value as 'grand' | 'electric')} data-testid="instrument-sound">
+          <select value={snap.sound} onChange={(e) => void conductor.setInstrumentSound(e.target.value as 'grand' | 'electric' | 'bass')} data-testid="instrument-sound">
             <option value="grand">Grand piano (Salamander samples)</option>
             <option value="electric">Electric piano (FM synth)</option>
+            <option value="bass">Synth bass (two octaves down)</option>
           </select>
         </label>
         <label className="field">

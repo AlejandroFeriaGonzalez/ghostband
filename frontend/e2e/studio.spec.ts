@@ -100,3 +100,22 @@ test('relaxed matching: with the setting on, root + third of Am is enough for th
   await expect.poll(async () => (await gb(page)).status, { timeout: 3000 }).toMatch(/CHORD_RECOGNIZED|RESUMING|PLAYING/);
   expect(errors).toEqual([]);
 });
+
+test('taking the bass part switches to the synth bass; giving it back restores the piano', async ({ page }) => {
+  const errors = watchConsole(page);
+  await openDemo(page);
+  const status = page.locator('.statusbar');
+  await expect(status).toContainText('Salamander Grand Piano');
+  await page.getByTestId('part-bass').click();
+  await expect(status).toContainText('Synth bass');
+  await expect(page.locator('.guide')).toContainText('on the synth bass');
+  await page.evaluate(() => window.__ghostband!.chord([48]));
+  await page.waitForTimeout(150);
+  await page.evaluate(() => window.__ghostband!.releaseAll());
+  await page.getByTestId('part-bass').click(); // "Give back"
+  await expect(status).toContainText('Salamander Grand Piano', { timeout: 20_000 });
+  await page.getByTestId('part-drums').click();
+  await expect(page.locator('.guide')).toContainText('no drum sounds yet');
+  await expect(status).toContainText('Salamander Grand Piano');
+  expect(errors).toEqual([]);
+});

@@ -118,7 +118,11 @@ vi.mock('./instrument/piano', () => {
       name: 'Recorder',
     };
   };
-  return { createPiano: make, createElectricPiano: make, createSynthPiano: make, createSynthBass: make };
+  return { createPiano: make, createElectricPiano: make, createSynthPiano: make, createSynthBass: make, make };
+});
+vi.mock('./instrument/drums', async () => {
+  const p = (await import('./instrument/piano')) as unknown as { make: () => Instrument };
+  return { createDrumKit: p.make };
 });
 
 const { Conductor } = await import('./conductor');

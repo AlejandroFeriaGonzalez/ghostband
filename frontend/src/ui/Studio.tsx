@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Conductor, type ConductorSnapshot } from '../engine/conductor';
+import { Conductor, drumLabel, type ConductorSnapshot } from '../engine/conductor';
 import type { LatencyHint } from '../engine/instrument/context';
 import type { Mode } from '../engine/adaptive/reducer';
 import { chordLabel, triadPitchClasses, voiceTriad } from '../music/theory';
@@ -189,14 +189,15 @@ function StudioView({ conductor }: { conductor: Conductor }) {
           </span>
         </div>
         <div className="keys-col">
-        <FallingNotes conductor={conductor} active={snap.mode !== 'jam'} />
+        <FallingNotes conductor={conductor} active={snap.mode !== 'jam' && snap.matchMode !== 'anyHit'} />
         <Piano
           held={snap.held}
           targets={guidance.targetNotes}
-          targetPcs={snap.mode === 'jam' ? null : (guidance.target?.pcs ?? null)}
+          targetPcs={snap.mode === 'jam' || snap.matchMode === 'anyHit' ? null : (guidance.target?.pcs ?? null)}
           onNoteOn={(n) => conductor.noteOn(n)}
           onNoteOff={(n) => conductor.noteOff(n)}
           waiting={waiting}
+          labels={snap.sound === 'drums' ? drumKeyLabel : undefined}
         />
         </div>
       </div>
@@ -206,8 +207,17 @@ function StudioView({ conductor }: { conductor: Conductor }) {
   );
 }
 
+/** Drum names on one octave (C4 to B4), where the computer keyboard starts. */
+function drumKeyLabel(midi: number): string | null {
+  return midi >= 60 && midi < 72 ? drumLabel(midi) : null;
+}
+
 function computeGuidance(conductor: Conductor, snap: ConductorSnapshot, current: number): { target: TargetChord | null; targetNotes: number[]; targetChordIndex: number | null } {
   if (snap.mode === 'jam') return { target: null, targetNotes: [], targetChordIndex: null };
+  if (snap.matchMode === 'anyHit') {
+    const cp = snap.checkpoints[snap.cpIndex];
+    return { target: { label: 'Any hit', pcs: [] }, targetNotes: [], targetChordIndex: cp && (snap.windowOpen || snap.status === 'WAITING_FOR_CHORD') ? cp.chordIndex : null };
+  }
   const cp = snap.checkpoints[snap.cpIndex];
   const waiting = snap.status === 'WAITING_FOR_CHORD';
   const chords = conductor.manifest.chords;
@@ -280,6 +290,6 @@ function ghostLine(snap: ConductorSnapshot): string {
   const t = snap.tracks.find((x) => x.id === snap.ghostId);
   if (!t) return 'Pick a part to play in the mixer';
   if (t.kind === 'bass') return `You play: ${t.name} on the synth bass`;
-  if (t.kind === 'drums') return `You play: chords in place of the ${t.name.toLowerCase()} (no drum sounds yet)`;
+  if (t.kind === 'drums') return `You play: ${t.name} on the drum kit (any hit at each change)`;
   return `You play: ${t.name}`;
 }

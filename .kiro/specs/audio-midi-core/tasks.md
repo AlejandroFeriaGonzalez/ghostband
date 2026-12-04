@@ -115,3 +115,7 @@
   - [x] 8.1 `createSynthBass` (two octaves below the key played) and auto-switch in `Conductor.setGhost`; the chosen sound is restored when the bass is given back
     - Covered by `piano.test.ts` 'synth bass' and e2e `studio.spec.ts` 'taking the bass part switches to the synth bass…'. Guidance stays chords (no bass-line transcription)
     - _Requirements: 7.7_
+- [x] 9. Drum kit when the player takes the drums part
+  - [x] 9.1 `createDrumKit` (pitch-class drum map) and auto-switch in `Conductor.setGhost`, plus `matchMode: 'anyHit'` in the reducer
+    - Covered by `drums.test.ts` (map), `reducer.test.ts` 'drums (any-hit matching)', property tests with mode switches (P6–P10), and e2e `studio.spec.ts` 'drums: taking the drums gives a drum kit…'. The drum sound itself is not checked by ear
+    - _Requirements: 7.7_

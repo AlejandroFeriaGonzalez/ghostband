@@ -38,7 +38,7 @@ export const BASS_TRANSPOSE = -24;
 const toneContexts = new WeakMap<AudioContext, Tone.Context>();
 
 /** Wrap the shared raw context once and make it Tone's global context. */
-function toneContextFor(raw: AudioContext): Tone.Context {
+export function toneContextFor(raw: AudioContext): Tone.Context {
   let ctx = toneContexts.get(raw);
   if (!ctx) {
     // Note: Tone.Context assigns raw.onstatechange; listen with addEventListener('statechange') elsewhere.
@@ -50,12 +50,12 @@ function toneContextFor(raw: AudioContext): Tone.Context {
   return ctx;
 }
 
-interface PianoBus {
+export interface PianoBus {
   input: Tone.Gain;
   dispose(): void;
 }
 
-function createBus(context: Tone.Context, destination: AudioNode): PianoBus {
+export function createBus(context: Tone.Context, destination: AudioNode): PianoBus {
   const input = new Tone.Gain({ context, gain: 1 });
   // Gentle glue for chords, then a limiter so a loud chord never clips.
   const comp = new Tone.Compressor({ context, threshold: -18, ratio: 3, attack: 0.003, release: 0.25, knee: 6 });

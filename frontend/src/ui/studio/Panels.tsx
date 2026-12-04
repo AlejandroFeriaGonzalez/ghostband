@@ -30,7 +30,16 @@ export function WaitingBanner({ snap, target, onSkip, anchor }: { snap: Conducto
         </span>
         <p className="waiting-line">{recognized ? 'There it is.' : 'Your band is waiting for you.'}</p>
       </div>
-      {target && (
+      {snap.matchMode === 'anyHit' && (
+        <div className="waiting-chord">
+          <span className="waiting-play">{recognized ? 'Back in' : 'Drums'}</span>
+          <span className="waiting-name waiting-name-sm" data-testid="waiting-chord">
+            Hit any drum
+          </span>
+          <span className="waiting-play">to bring the band back in</span>
+        </div>
+      )}
+      {target && snap.matchMode !== 'anyHit' && (
         <div className="waiting-chord">
           <span className="waiting-play">{recognized ? 'Played' : 'Play'}</span>
           <span className="waiting-name" data-testid="waiting-chord">
@@ -87,7 +96,7 @@ export function StatusBar({ conductor, snap, currentLabel }: { conductor: Conduc
     <footer className="statusbar">
       <div className="sb-cell">
         <span className="sb-k">Instrument</span>
-        <span className="sb-v">{snap.instrument ? `${snap.instrument.name}${snap.instrument.voice === 'synth' ? ' (synth)' : ''}` : 'loading…'}</span>
+        <span className="sb-v">{snap.instrument ? snap.instrument.name : 'loading…'}</span>
         <span className="sb-d">computer keys A–; from C{snap.octave} · Z/X octave</span>
       </div>
       <div className="sb-cell sb-center">
@@ -214,13 +223,14 @@ export function SettingsPanel({ conductor, snap, onClose }: { conductor: Conduct
 
       <section>
         <h3>Your instrument</h3>
-        <p className="muted small">Taking the bass part switches to the synth bass; giving it back restores your choice. Guidance is always chords.</p>
+        <p className="muted small">Taking the bass part switches to the synth bass, taking the drums switches to the drum kit (any hit counts at each change); giving the part back restores your choice.</p>
         <label className="field">
           <span>Sound</span>
-          <select value={snap.sound} onChange={(e) => void conductor.setInstrumentSound(e.target.value as 'grand' | 'electric' | 'bass')} data-testid="instrument-sound">
+          <select value={snap.sound} onChange={(e) => void conductor.setInstrumentSound(e.target.value as 'grand' | 'electric' | 'bass' | 'drums')} data-testid="instrument-sound">
             <option value="grand">Grand piano (Salamander samples)</option>
             <option value="electric">Electric piano (FM synth)</option>
             <option value="bass">Synth bass (two octaves down)</option>
+            <option value="drums">Drum kit (C kick, D snare, F# hat…)</option>
           </select>
         </label>
         <label className="field">

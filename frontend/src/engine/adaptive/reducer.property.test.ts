@@ -19,7 +19,8 @@ type Action =
   | { k: 'mode'; mode: Mode }
   | { k: 'disconnect' }
   | { k: 'loop'; start: number; len: number }
-  | { k: 'noLoop' };
+  | { k: 'noLoop' }
+  | { k: 'matchMode'; matchMode: 'chord' | 'anyHit' };
 
 const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 6, arbitrary: fc.double({ min: 0.01, max: 1.5, noNaN: true }).map((sec) => ({ k: 'advance', sec }) as Action) },
@@ -37,6 +38,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 1, arbitrary: fc.constant({ k: 'disconnect' } as Action) },
   { weight: 1, arbitrary: fc.tuple(fc.double({ min: 0, max: 6, noNaN: true }), fc.double({ min: 0.3, max: 4, noNaN: true })).map(([start, len]) => ({ k: 'loop', start, len }) as Action) },
   { weight: 1, arbitrary: fc.constant({ k: 'noLoop' } as Action) },
+  { weight: 1, arbitrary: fc.constantFrom<'chord' | 'anyHit'>('chord', 'anyHit').map((matchMode) => ({ k: 'matchMode', matchMode }) as Action) },
 );
 
 const SESSIONS = [
@@ -109,6 +111,9 @@ function run(actions: Action[], sessionIdx: number, mode: Mode) {
       case 'noLoop':
         h.send({ type: 'setLoop', loop: null, at });
         break;
+      case 'matchMode':
+        h.send({ type: 'setMatchMode', matchMode: a.matchMode, at });
+        break;
     }
   }
   return { h, log };
@@ -143,7 +148,8 @@ describe('adaptive reducer (properties)', () => {
           expect(t.after.status).toBe('CHORD_RECOGNIZED');
           const cp = t.before.checkpoints[t.before.cpIndex]!;
           const ev = collectEvidence(t.after.held, t.after.recent, t.after.now, t.after.config.evidenceSec);
-          expect(matchChord(cp.target, ev, { windowOpenedAt: t.before.windowOpenedAt!, relaxed: false })).toBe('correct');
+          if (t.after.config.matchMode === 'anyHit') expect(ev.some((n) => n.struckAt >= t.before.windowOpenedAt!)).toBe(true);
+          else expect(matchChord(cp.target, ev, { windowOpenedAt: t.before.windowOpenedAt!, relaxed: false })).toBe('correct');
           expect(t.effects.some((e) => e.type === 'playBand')).toBe(false);
         }
       }),

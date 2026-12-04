@@ -1452,3 +1452,20 @@ input[type='range'] {
   border-bottom: 1px solid var(--line);
 }
 
+
+.waiting-name-sm {
+  font-size: 40px;
+  margin: 4px 0;
+}
+.key-label-drum {
+  font-size: 9px;
+  font-weight: 600;
+  color: #2a2538;
+  font-family: var(--font-ui);
+}
+.key.black .key-label-drum {
+  color: var(--text-2);
+  bottom: 4px;
+  font-size: 8px;
+}
+

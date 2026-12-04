@@ -21,7 +21,7 @@ Beginner and intermediate keyboard players who learn songs on their own, can't r
 - **Learn:** current and next chord, target keys lit on the piano, per-chord feedback (hit, incomplete, wrong) and a running count. The band never stops.
 - **Adaptive:** the same guidance, but each chord change is a checkpoint. Play it in time (from one beat early) and the band never stops. Miss it and, 200 ms after the change, the band fades out, rewinds to the exact change and waits: *"Your band is waiting for you."* Play the chord and it comes back in by itself. Skip is always available.
 - **Practice tools:** loop a four-chord phrase, falling notes that land on the keys at each chord change, and a relaxed setting where root and third are enough.
-- **Input:** any MIDI keyboard (Web MIDI, hot-plug, all channels), the computer keyboard (home row, Z/X for octave) or the on-screen keys. The instrument is a sampled grand piano or an FM electric piano; taking the bass part switches to a synth bass. Guidance is always chords, so taking the drums means playing chords in their place.
+- **Input:** any MIDI keyboard (Web MIDI, hot-plug, all channels), the computer keyboard (home row, Z/X for octave) or the on-screen keys. The instrument is a sampled grand piano or an FM electric piano; taking the bass part switches to a synth bass, and taking the drums switches to a drum kit (C kick, D snare, F# hat, toms on F G A, B crash, in any octave). With the drums, Learn and Adaptive wait for any hit at each change instead of a chord; there is no drum-pattern guidance.
 - **Your own songs:** upload an MP3 or WAV (up to 7 minutes) to the hosted or local backend; the processing page shows the real pipeline stages and measured timings.
 
 ## Quick start (Windows, PowerShell)

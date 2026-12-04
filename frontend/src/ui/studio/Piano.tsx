@@ -27,6 +27,8 @@ export interface PianoProps {
   onNoteOn: (midi: number) => void;
   onNoteOff: (midi: number) => void;
   waiting: boolean;
+  /** Optional per-key labels (drum names while the player has the drums). */
+  labels?: (midi: number) => string | null;
 }
 
 function keyState(midi: number, held: Set<number>, targets: Set<number>, pcs: Set<number> | null): string {
@@ -40,7 +42,7 @@ function keyState(midi: number, held: Set<number>, targets: Set<number>, pcs: Se
 }
 
 /** C2..C6 keyboard. Pointer input goes through the conductor's note bus like any other source. */
-export const Piano = memo(function Piano({ held, targets, targetPcs, onNoteOn, onNoteOff, waiting }: PianoProps) {
+export const Piano = memo(function Piano({ held, targets, targetPcs, onNoteOn, onNoteOff, waiting, labels }: PianoProps) {
   const heldSet = new Set(held);
   const targetSet = new Set(targets);
   const pcs = targetPcs ? new Set(targetPcs) : null;
@@ -85,7 +87,13 @@ export const Piano = memo(function Piano({ held, targets, targetPcs, onNoteOn, o
     <div className={`piano ${waiting ? 'is-waiting' : ''}`} role="group" aria-label="Piano keyboard, C2 to C6">
       {whites.map((m, i) => (
         <div key={m} className={`key white ${keyState(m, heldSet, targetSet, pcs)}`} style={{ left: `${i * whiteW}%`, width: `${whiteW}%` }} {...keyProps(m)}>
-          {targetSet.has(m) ? <span className="key-label key-label-target">{PITCH_CLASS_NAMES[m % 12]}</span> : m % 12 === 0 && <span className="key-label">{noteName(m)}</span>}
+          {labels?.(m) ? (
+            <span className="key-label key-label-drum">{labels(m)}</span>
+          ) : targetSet.has(m) ? (
+            <span className="key-label key-label-target">{PITCH_CLASS_NAMES[m % 12]}</span>
+          ) : (
+            m % 12 === 0 && <span className="key-label">{noteName(m)}</span>
+          )}
         </div>
       ))}
       {whites.map((m, i) => {
@@ -98,7 +106,7 @@ export const Piano = memo(function Piano({ held, targets, targetPcs, onNoteOn, o
             style={{ left: `${(i + 1) * whiteW - whiteW * 0.31}%`, width: `${whiteW * 0.62}%` }}
             {...keyProps(b)}
           >
-            {targetSet.has(b) && <span className="key-label key-label-target">{PITCH_CLASS_NAMES[b % 12]}</span>}
+            {labels?.(b) ? <span className="key-label key-label-drum">{labels(b)}</span> : targetSet.has(b) && <span className="key-label key-label-target">{PITCH_CLASS_NAMES[b % 12]}</span>}
           </div>
         );
       })}

@@ -368,3 +368,41 @@ describe('adaptive reducer: practice loop edge cases (engine review)', () => {
     expect(h.state.loop).toBeNull();
   });
 });
+describe('adaptive reducer: drums (any-hit matching)', () => {
+  it('any freshly struck note brings the band back; held notes from before the window do not', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.send({ type: 'setMatchMode', matchMode: 'anyHit', at: h.now });
+    h.play();
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    h.chord([38]); // a snare hit, nowhere near Am
+    expect(h.state.status).toBe('CHORD_RECOGNIZED');
+    h.advance(0.25);
+    h.chord([36]); // kick held from here on, before F's window opens at 1.5
+    h.advanceTo(2.3);
+    expect(h.state.status).toBe('WAITING_FOR_CHORD');
+    h.chord([42]);
+    expect(h.state.status).toBe('CHORD_RECOGNIZED');
+  });
+
+  it('a hit inside the window keeps the band playing in Adaptive', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.send({ type: 'setMatchMode', matchMode: 'anyHit', at: h.now });
+    h.countIn();
+    h.advanceTo(1.8);
+    h.chord([36]);
+    h.advance(0.05);
+    h.releaseAll();
+    h.advanceTo(2.5);
+    expect(h.state.status).toBe('PLAYING');
+    expect(h.state.outcomes[1]).toBe('onTime');
+  });
+
+  it('switching to any-hit while waiting recognises a hit already in the evidence window', () => {
+    const h = new Harness(PROGRESSION, BEATS);
+    h.play();
+    h.chord([62]); // wrong for Am
+    expect(h.state.liveMatch).toBe('incorrect');
+    h.send({ type: 'setMatchMode', matchMode: 'anyHit', at: h.now });
+    expect(h.state.status).toBe('CHORD_RECOGNIZED');
+  });
+});

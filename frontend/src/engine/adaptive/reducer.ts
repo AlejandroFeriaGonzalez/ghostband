@@ -6,6 +6,8 @@ import { collectEvidence, matchChord, type EvidenceNote, type MatchResult } from
 
 export type Mode = 'jam' | 'learn' | 'adaptive';
 
+export type MatchMode = 'chord' | 'anyHit';
+
 export type Status =
   | 'IDLE'
   | 'READY'
@@ -41,6 +43,8 @@ export interface AdaptiveConfig {
   evidenceSec: number;
   /** Accept root + third. */
   relaxed: boolean;
+  /** 'chord' = play the target triad; 'anyHit' = any freshly struck note counts (drums: no chords to play). */
+  matchMode: MatchMode;
   /** Starting playback this close before a checkpoint waits immediately (count-in by playing). */
   startEpsSec: number;
 }
@@ -52,6 +56,7 @@ export const DEFAULT_CONFIG: AdaptiveConfig = {
   recognizeHoldSec: 0.15,
   evidenceSec: 0.4,
   relaxed: false,
+  matchMode: 'chord',
   startEpsSec: 0.05,
 };
 
@@ -110,6 +115,7 @@ export type AdaptiveEvent =
   | { type: 'skip'; at: number }
   | { type: 'setMode'; mode: Mode; at: number }
   | { type: 'setRelaxed'; relaxed: boolean; at: number }
+  | { type: 'setMatchMode'; matchMode: MatchMode; at: number }
   | { type: 'setLoop'; loop: { start: number; end: number } | null; at: number }
   | { type: 'inputDisconnected'; at: number }
   | { type: 'inputConnected'; at: number }
@@ -211,7 +217,12 @@ function evaluate(s: Draft): MatchResult {
     return 'none';
   }
   const evidence = collectEvidence(s.held, s.recent, s.now, s.config.evidenceSec);
-  const r = matchChord(cp.target, evidence, { windowOpenedAt: s.windowOpenedAt, relaxed: s.config.relaxed });
+  const r =
+    s.config.matchMode === 'anyHit'
+      ? evidence.some((n) => n.struckAt >= s.windowOpenedAt!)
+        ? 'correct'
+        : 'none'
+      : matchChord(cp.target, evidence, { windowOpenedAt: s.windowOpenedAt, relaxed: s.config.relaxed });
   s.liveMatch = r;
   if (r !== 'none') s.lastJudged = r;
   return r;
@@ -477,6 +488,12 @@ export function reduce(state: AdaptiveState, event: AdaptiveEvent): Step {
       const start = l ? Math.max(0, l.start) : 0;
       const end = l ? Math.min(l.end, s.duration || l.end) : 0;
       s.loop = l && end - start > 0.25 ? { start, end } : null;
+      break;
+    }
+
+    case 'setMatchMode': {
+      s.config = { ...s.config, matchMode: event.matchMode };
+      if (s.status === 'WAITING_FOR_CHORD' && evaluate(s) === 'correct') recognize(s, fx);
       break;
     }
 

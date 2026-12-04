@@ -114,8 +114,24 @@ test('taking the bass part switches to the synth bass; giving it back restores t
   await page.evaluate(() => window.__ghostband!.releaseAll());
   await page.getByTestId('part-bass').click(); // "Give back"
   await expect(status).toContainText('Salamander Grand Piano', { timeout: 20_000 });
+  expect(errors).toEqual([]);
+});
+test('drums: taking the drums gives a drum kit, and in Adaptive any hit brings the band back in', async ({ page }) => {
+  const errors = watchConsole(page);
+  await openDemo(page);
   await page.getByTestId('part-drums').click();
-  await expect(page.locator('.guide')).toContainText('no drum sounds yet');
-  await expect(status).toContainText('Salamander Grand Piano');
+  await expect(page.locator('.statusbar')).toContainText('Drum kit');
+  await expect(page.locator('.guide')).toContainText('on the drum kit');
+  await expect(page.locator('[data-midi="60"]')).toContainText('Kick');
+  await page.getByTestId('mode-adaptive').click();
+  await page.getByTestId('play').click();
+  await expect.poll(async () => (await gb(page)).status).toBe('WAITING_FOR_CHORD');
+  await expect(page.getByTestId('waiting-chord')).toHaveText('Hit any drum');
+  await page.evaluate(() => window.__ghostband!.chord([38])); // a snare hit, not an Am chord
+  await expect.poll(async () => (await gb(page)).status, { timeout: 3000 }).toMatch(/CHORD_RECOGNIZED|RESUMING|PLAYING/);
+  await page.evaluate(() => window.__ghostband!.releaseAll());
+  // Give the drums back: the piano and chord guidance return.
+  await page.getByTestId('part-drums').click();
+  await expect(page.locator('.statusbar')).toContainText('Salamander Grand Piano', { timeout: 20_000 });
   expect(errors).toEqual([]);
 });

@@ -16,6 +16,15 @@ import { WebAudioEngine } from './audio/engine';
 import type { BandEngine } from './audio/types';
 import { getSharedAudioContext, reportLatency, type LatencyHint, type LatencyReport } from './instrument/context';
 import { createElectricPiano, createPiano, createSynthBass, type InstrumentSound } from './instrument/piano';
+import { createDrumKit, DRUM_LABELS, drumFor } from './instrument/drums';
+
+/** Drum name shown on a key while the player has the drums (pure data, for the UI). */
+export function drumLabel(midi: number): string {
+  return DRUM_LABELS[drumFor(midi)];
+}
+
+/** What the player hears: a keyboard sound, or the drum kit when they take the drums. */
+export type PlayerSound = InstrumentSound | 'drums';
 import type { Instrument } from './instrument/types';
 import { createNoteBus, attachBlurRelease, type NoteBus } from '../services/input/bus';
 import { createKeyboardInput, type KeyboardInput } from '../services/input/keyboard';
@@ -67,7 +76,9 @@ export interface ConductorSnapshot {
   decodedMB: number | null;
   loop: { start: number; end: number } | null;
   /** The player's current sound. */
-  sound: InstrumentSound;
+  sound: PlayerSound;
+  /** 'anyHit' while the player has the drums: any hit counts at a checkpoint. */
+  matchMode: 'chord' | 'anyHit';
 }
 
 export interface ConductorOptions {
@@ -103,7 +114,7 @@ export class Conductor {
   private ghostId: string | null;
   private ghostGuide = 0;
   private instrumentVolume = 0.85;
-  private sound: InstrumentSound = 'grand';
+  private sound: PlayerSound = 'grand';
   /** The sound the player chose, restored when they give a bass part back. */
   private chosenSound: InstrumentSound = 'grand';
 
@@ -269,8 +280,11 @@ export class Conductor {
     this.update({});
     // Match the sound to the part: taking the bass gives you a bass; giving it back restores your choice.
     const kind = this.manifest.stems.find((s) => s.id === id)?.kind;
-    const want: InstrumentSound = kind === 'bass' ? 'bass' : this.chosenSound;
+    const want: PlayerSound = kind === 'bass' ? 'bass' : kind === 'drums' ? 'drums' : this.chosenSound;
     if (want !== this.sound) void this.swapInstrument(want);
+    // Drum parts have no chords: at each change, any hit brings the band back in.
+    const matchMode = kind === 'drums' ? 'anyHit' : 'chord';
+    if (matchMode !== this.adaptive.config.matchMode) this.dispatch({ type: 'setMatchMode', matchMode, at: now() });
   }
   /** Ghost guide: how much of the original player stays faintly audible (0 = silent). */
   setGhostGuide(v: number) {
@@ -283,17 +297,17 @@ export class Conductor {
     this.piano?.setVolume(v);
   }
   /** Swap the player's sound. The old instrument releases its notes first, so nothing sticks. */
-  async setInstrumentSound(sound: InstrumentSound) {
-    if (sound !== 'bass') this.chosenSound = sound;
+  async setInstrumentSound(sound: PlayerSound) {
+    if (sound === 'grand' || sound === 'electric') this.chosenSound = sound;
     return this.swapInstrument(sound);
   }
 
-  private async swapInstrument(sound: InstrumentSound) {
+  private async swapInstrument(sound: PlayerSound) {
     const ctx = this.engine?.context;
     if (!ctx || this.disposed) return;
     const old = this.piano;
     this.bus.releaseAll('all', 'manual', now());
-    const next = sound === 'electric' ? createElectricPiano(ctx) : sound === 'bass' ? createSynthBass(ctx) : createPiano(ctx);
+    const next = sound === 'electric' ? createElectricPiano(ctx) : sound === 'bass' ? createSynthBass(ctx) : sound === 'drums' ? createDrumKit(ctx) : createPiano(ctx);
     next.setVolume(this.instrumentVolume);
     this.piano = next;
     this.sound = sound;
@@ -454,6 +468,7 @@ export class Conductor {
       decodedMB,
       loop: a.loop,
       sound: this.sound,
+      matchMode: a.config.matchMode,
     };
   }
 

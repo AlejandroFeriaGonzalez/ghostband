@@ -91,7 +91,7 @@ GET /api/songs/{id}/stems/{name} ─▶ audio/flac      DELETE /api/songs/{id}  
 - `backend/Dockerfile` builds a CPU image (Linux CPU torch wheels selected by `[tool.uv.sources]` markers).
 
 ## Hosted build
-`frontend` builds to a static site (`GHOSTBAND_BASE` sets the sub-path, `VITE_API_BASE_URL` the backend). Without a backend the demo works fully and the upload area says plainly that uploads need the local backend. `scripts/check-build.mjs` (part of `npm run verify`) builds under `/ghostband/` and asserts the base path, the bundled demo and samples, and that the test handle is not shipped. `.github/workflows/pages.yml` deploys it when started by hand.
+`frontend` builds to a static site (`GHOSTBAND_BASE` sets the sub-path, `VITE_API_BASE_URL` the backend). Without a backend the demo works fully and the upload area says plainly that uploads need the local backend. `scripts/check-build.mjs` (part of `npm run verify`) builds under `/ghostband/` and asserts the base path, the bundled demo and samples, and that the test handle is not shipped. `.github/workflows/pages.yml` deploys it when started by hand. The live site is built against the Cloud Run backend (`backend/Dockerfile`, one CPU instance that scales to zero; deploy command in `docs/HUMAN_CHECKLIST.md` section 6).
 
 ## Testing map
 | Layer | Tests |

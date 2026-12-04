@@ -41,7 +41,7 @@ The waiting moment works every time, and an end-to-end browser test proves it on
 Separating "what time is it" (the audio clock) from "what should happen" (a pure reducer) made the hardest part of the product the easiest to test.
 
 ## What's next
-Slowing a song down without changing its pitch (a time-stretch on every stem), sevenths and suspended chords, tempo following for rubato songs, and a hosted backend so uploads work without an install.
+Slowing a song down without changing its pitch (a time-stretch on every stem), sevenths and suspended chords, tempo following for rubato songs, and a GPU-backed hosted backend with persistent storage (today's Cloud Run backend runs on CPU and forgets songs when it scales to zero).
 
 ---
 

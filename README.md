@@ -8,7 +8,7 @@ GhostBand turns a song into a band you can join. Give it a recording: it separat
 
 ![The band waiting for the player at a chord change](docs/screenshots/studio-adaptive-waiting.png)
 
-**Live demo:** _hosted link goes here once GitHub Pages is enabled_ (the demo runs fully in the browser; uploads need the local backend).
+**Live demo:** https://alejandroferiagonzalez.github.io/ghostband/ (the demo runs fully in the browser; uploads go to a CPU backend on Google Cloud Run at https://ghostband-backend-245581455688.us-central1.run.app, see [Hosting](docs/HUMAN_CHECKLIST.md#6-hosting)).
 
 Built for the Kiroween 2026 hackathon (Frankenstein category) with Kiro CLI. How Kiro was used: [`docs/KIRO_USAGE.md`](docs/KIRO_USAGE.md).
 
@@ -22,7 +22,7 @@ Beginner and intermediate keyboard players who learn songs on their own, can't r
 - **Adaptive:** the same guidance, but each chord change is a checkpoint. Play it in time (from one beat early) and the band never stops. Miss it and, 200 ms after the change, the band fades out, rewinds to the exact change and waits: *"Your band is waiting for you."* Play the chord and it comes back in by itself. Skip is always available.
 - **Practice tools:** loop a four-chord phrase, falling notes that land on the keys at each chord change, and a relaxed setting where root and third are enough.
 - **Input:** any MIDI keyboard (Web MIDI, hot-plug, all channels), the computer keyboard (home row, Z/X for octave) or the on-screen keys. The instrument is a sampled grand piano or an FM electric piano; taking the bass part switches to a synth bass. Guidance is always chords, so taking the drums means playing chords in their place.
-- **Your own songs:** upload an MP3 or WAV (up to 7 minutes) to the local backend; the processing page shows the real pipeline stages and measured timings.
+- **Your own songs:** upload an MP3 or WAV (up to 7 minutes) to the hosted or local backend; the processing page shows the real pipeline stages and measured timings.
 
 ## Quick start (Windows, PowerShell)
 Requirements: Node 24+, [uv](https://docs.astral.sh/uv/), FFmpeg on PATH. An NVIDIA GPU is used if present (CUDA 12.4 wheels); otherwise separation runs on the CPU.
@@ -73,12 +73,12 @@ All numbers are from runs on the development machine (RTX 4050 Laptop GPU, Ryzen
 - **The demo is clean, real songs are not.** 98.8 % is measured on a synthetic mix whose stems are known. Accuracy on commercial recordings will be lower and was not measured against ground truth.
 - **No slow-down.** Playback speed was cut: changing the playback rate also changes pitch, which would break chord matching, and a proper time-stretch was out of scope. Adaptive Mode gives the player time at each change instead.
 - **Fixed tempo grid.** Checkpoints use the detected beat grid; there is no continuous tempo following, so songs with strong rubato will feel off.
-- **Uploads need the local backend** (PyTorch + Demucs). The hosted site runs the demo only.
+- **Hosted uploads are a demo service.** The Cloud Run backend runs on CPU (a 45 s excerpt took about 110 s end to end), accepts files up to 30 MB (Cloud Run caps request bodies at 32 MiB), processes one song at a time on a single instance, and forgets processed songs when the instance scales to zero (about 15 minutes idle). The first upload after a quiet spell also waits for a cold start. The local backend has none of these limits.
 - **Four stems put keys in "Other"**, together with guitars and synths. The six-stem model separates piano and guitar but is labelled experimental because its piano stem is weak.
 - **Upload limit 7 minutes** (configurable). On a CPU-only machine a 7-minute song takes roughly 3.6 minutes to separate (extrapolated from the measured 1.9x, not timed end to end).
 - **Desktop Chrome or Edge.** Web MIDI is not available in Firefox or Safari; the computer keyboard and on-screen keys still work there. No mobile layout.
 - **Tested hardware:** the MIDI layer is covered by unit tests with a simulated device and by end-to-end tests that inject notes. A physical MIDI keyboard test is listed in [`docs/HUMAN_CHECKLIST.md`](docs/HUMAN_CHECKLIST.md).
-- The backend `Dockerfile` has not been built yet.
+- The backend `Dockerfile` is built by Cloud Build for the hosted backend; it has not been built with local Docker.
 
 ## Repository map
 ```

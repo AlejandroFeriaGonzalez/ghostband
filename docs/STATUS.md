@@ -25,7 +25,7 @@ Chord accuracy 98.8 % on separated stems (100 % with true beats); tempo 84.0 BPM
 
 ### What was cut
 - **Playback speed**: changing the rate changes pitch and would break chord matching; a time-stretch was out of scope (`docs/DECISIONS.md`).
-- **MCP server**: writing `.kiro/settings/mcp.json` was blocked by a Kiro permission rule, so Playwright was used directly. Config to add is in the checklist.
+- (MCP is no longer cut: you added .kiro/settings/mcp.json on 4 Dec and the Playwright MCP server was used for a live review; see docs/KIRO_USAGE.md.)
 - Nothing from the must-ship list was cut.
 
 ### What you must check by hand (details in `docs/HUMAN_CHECKLIST.md`)

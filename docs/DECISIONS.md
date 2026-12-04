@@ -54,3 +54,6 @@ Changing `AudioBufferSourceNode.playbackRate` also changes pitch (at 0.75x a son
 
 ## Practice loop, falling notes, electric piano (M6)
 Built in the brief's optional order after the playback-speed cut. The loop lives in the pure reducer (`setLoop`; a wrap is a new pass that re-arms the loop's checkpoints and restarts the band at the loop start with a 15 ms fade). The Loop button takes the four chords from the one under the playhead, starting one beat early so the first chord's window is open at the wrap. Falling notes are drawn on a canvas from the audio clock (display only). The second sound is an FM electric piano (Tone.js, no samples). Known minor issue left: swapping instruments disposes the old one immediately, which can cut its release tail.
+
+## MCP config added by the human (4 Dec)
+The human wrote `.kiro/settings/mcp.json` (the agent was blocked). The Playwright MCP server was then used for one live review of the dev build; finding and fix in `docs/KIRO_USAGE.md`. The AudioContext autoplay warnings it reported are expected browser behaviour before the first user gesture and were not changed.

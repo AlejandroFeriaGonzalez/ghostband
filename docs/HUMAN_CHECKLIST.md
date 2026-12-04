@@ -27,7 +27,7 @@ kiro-cli chat --resume
 ```
 Then type `/hooks` and `/config`. Expect four hooks (`engine-unit-tests-on-save`, `lint-and-typecheck-typescript-on-save`, `python-lint-and-fast-tests-on-save`, `verify-before-turn-ends`), the agent `engine-reviewer`, and four steering files. Record the result in `docs/KIRO_USAGE.md` ("Hooks → Confirmation status").
 
-## 4. Add the Playwright MCP server (optional, 2 min)
+## 4. Add the Playwright MCP server (DONE 4 Dec; check it with `/mcp` in step 3)
 The agent was blocked from writing `.kiro/settings/mcp.json`. To add it, create that file with:
 ```json
 {

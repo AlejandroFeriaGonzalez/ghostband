@@ -45,8 +45,11 @@ Standalone `"version": "v1"` files. Every command calls `node scripts/hooks/run.
 **Confirmation status:** each command was run from PowerShell with a fake STDIN event and returned exit 0 (`[hook engine-tests] vitest engine+services ok`, etc.). Hooks load at session start, and these were created mid-session, so they have **not yet been seen firing inside Kiro**. The human checklist asks for `/hooks` in a new session to confirm.
 
 ## MCP
-A Playwright MCP server was planned for screenshot reviews. Writing `.kiro/settings/mcp.json` was **blocked by a Kiro permission rule** in this session, so no MCP server was used. Screenshot reviews and console checks ran through Playwright directly (`frontend/e2e/screenshots.spec.ts`, every e2e test fails on any console error). The config to add is in `docs/HUMAN_CHECKLIST.md`.
-
+**Playwright MCP server** (`@playwright/mcp`, config in `.kiro/settings/mcp.json`, written by the human on 4 Dec because a Kiro permission rule blocked the agent from writing files under `.kiro/settings/`).
+- **Correction to an earlier entry:** this log first said no MCP server was used. A `playwright` MCP server was in fact listed in the agent's tools for the whole session; the agent didn't notice and used Playwright directly instead. It is not clear from inside the session whether that server came from the new workspace file or from client-level config; `/mcp` in a new session settles it (checklist step 3).
+- **Used for (4 Dec ~00:53 UTC):** a live review of the running dev build: `browser_navigate` to the demo, `browser_evaluate` driving `window.__ghostband` (Adaptive, count-in with Am, then no input: the band held at exactly 2.857143 s, the F change, for over a second), and `browser_take_screenshot` of the waiting state at 1440×900.
+- **What it caught:** in the chord strip the "hit after wait" outcome tag wrapped to a second line and was clipped. Fixed by shortening it to "after wait" and making tags single-line with an ellipsis; re-checked through `browser_evaluate` (tag width 71/71 px, one line). It also showed 48 browser warnings "The AudioContext was not allowed to start" before the first click; that is the browser's autoplay policy (the MCP browser has no autoplay flag) and the context reports `running` after the first gesture, so it was left as is.
+- The automated screenshot and console checks in `npm run verify` still use Playwright directly (`frontend/e2e/*.spec.ts` fail on any console error).
 ## Skills and Powers
 No installed skill or Power matched this stack closely enough to be worth using; none was used. (A `context7-mcp` skill was available for library docs; the Tone.js and Web Audio questions were settled by reading the installed packages' sources and types instead.)
 

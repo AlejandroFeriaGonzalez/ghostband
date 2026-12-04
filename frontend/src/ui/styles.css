@@ -893,6 +893,9 @@ input[type='range'] {
   letter-spacing: 0.08em;
   color: var(--text-3);
   height: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .chord.is-past {
   opacity: 0.45;

@@ -11,7 +11,7 @@ interface Props {
 
 const OUTCOME_LABEL: Record<string, string> = {
   onTime: 'hit',
-  afterWait: 'hit after wait',
+  afterWait: 'after wait',
   skipped: 'skipped',
   incomplete: 'incomplete',
   wrong: 'wrong',

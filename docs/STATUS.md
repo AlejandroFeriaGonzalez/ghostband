@@ -48,6 +48,8 @@ Second: the demo mix's musical quality has never been heard by a person.
 ## Hand checks
 - 4 Dec ~01:10 UTC: **Arturia MiniLab 3 works** with the real Web MIDI adapter (reported by the human). Unplugging it while the band waits has not been reported yet.
 - Demo mix listening test: not reported yet.
+- 4 Dec: `/hooks` lists the 4 hooks and `/mcp list` shows `playwright` running with 25 tools (screenshots from the human).
+- 4 Dec: doubled sound with MIDI traced to a second open tab (the agent's MCP browser); one sound per note after closing it (confirmed by the human).
 
 ## Test counts
 Frontend 121 unit/property tests, 13 Playwright e2e in verify (+3 manual specs: pipeline, hosted, screenshots). Backend 48 fast tests + 2 slow.

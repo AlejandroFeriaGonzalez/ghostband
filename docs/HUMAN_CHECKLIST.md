@@ -20,7 +20,7 @@ This is the one piece nothing automated covers (the real Web MIDI adapter).
 7. Settings → Latency shows base/output latency. If notes feel late, try "Interactive" (default) and note the numbers.
 Write anything odd into `docs/STATUS.md` under "Hand checks".
 
-## 3. Confirm the Kiro hooks load (2 min)
+## 3. Confirm the Kiro hooks load (DONE 4 Dec: 4 hooks, playwright MCP running)
 The hooks were created mid-session, so they were never seen firing inside Kiro.
 ```powershell
 kiro-cli chat --resume

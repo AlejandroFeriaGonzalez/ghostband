@@ -45,6 +45,9 @@ Second: the demo mix's musical quality has never been heard by a person.
 1. Read this file, then `.kiro/specs/*/tasks.md` for open `[ ]` tasks (all remaining ones are manual, hardware, Docker or screenshot-only).
 2. `npm.cmd run verify` must be green before any commit. After the freeze, only fix bugs.
 
+## Submitted
+- Devpost: https://devpost.com/software/ghostband (submitted by the human on 4 Dec, before the 22:00 UTC deadline).
+
 ## Hosted
 - Frontend: https://alejandroferiagonzalez.github.io/ghostband/ (deployed by the human; bundle checked 4 Dec: backend URL baked in, no test handle, bass and drums present, demo manifest served).
 - Backend: https://ghostband-backend-245581455688.us-central1.run.app (Cloud Run, CPU, deployed by the human; `/api/health` ok, CORS allows the Pages origin).
